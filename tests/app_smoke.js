@@ -94,6 +94,19 @@
   assert(H.valueText(0.025, "share_of_output_a") === "25 per 1,000", H.valueText(0.025, "share_of_output_a"));
   assert(H.valueText(0, "share_of_output_a") === "0 per 1,000" && H.valueText(null, "share_of_output_china") === "n/a", "zero and n/a");
   assert(H.valueText(0.25, "share_a") === "25.0%" && H.valueText(12, "count_a") === "12", "other metrics unchanged");
+  /* A count reads with thousands separators, as every other count on the page does. */
+  assert(H.valueText(10043, "count_china") === "10,043" && H.valueText(null, "count_a") === "n/a", "counts take commas: " + H.valueText(10043, "count_china"));
+
+  /* The ranked list never prints a country the map leaves off its color scale as an observed 0. */
+  var gapOff = H.offScale("gap", 0, {gap_reason: "China is the origin of the content and is deliberately not monitored."});
+  assert(gapOff && gapOff.text === "Coverage gap" && gapOff.title === "Coverage gap: China is the origin of the content and is deliberately not monitored.", "a gap is named, with its reason: " + JSON.stringify(gapOff));
+  assert(H.offScale("inactive", 0, {outlets_total: 3}).title === "3 outlets registered, none active" && H.offScale("inactive", null, {outlets_total: 1}).title === "1 outlet registered, none active", "inactive says how many outlets");
+  assert(H.offScale("nodata", 0, {}).text === "No China coverage" && H.offScale("unreadable", 0, {}).text === "No keyword list" && H.offScale("nocoverage", null, null).text === "Not monitored", "the map key's names");
+  assert(H.offScale("zero", 0, {}) === null && H.offScale("value", 4, {}) === null && H.offScale("sparse", null, {}) === null, "countries on the scale keep their number");
+  assert(H.offScale("inactive", 5, {outlets_total: 2}) === null, "a country whose outlets went inactive keeps a count it has in the window");
+  var ordered = H.orderBarRows([{iso: "ITA", fill: "value", value: 9}, {iso: "ATA", fill: "gap", value: 0}, {iso: "AFG", fill: "zero", value: 0},
+                                {iso: "COK", fill: "inactive", value: 0}, {iso: "XSP", fill: "sparse", value: null}], {ATA: {}, COK: {}}).map(function (r) { return r.iso; });
+  assert(ordered.join(",") === "ITA,AFG,XSP,ATA,COK", "off-scale countries go last, each part in its order: " + ordered);
 
   /* Cell ink: dark from Lab lightness 55, so the L 62 step (light ink at 2.6:1 before) takes dark ink. */
   assert(H.inkOn("rgb(230, 114, 91)") === "#0c0d0f", "L 62 step takes dark ink");

@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "101";
+  var ASSET_VERSION = "102";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -544,7 +544,34 @@
   function valueText(v, metric) {
     var def = C.METRICS[metric] || {};
     if (def.allItems) return v === null || v === undefined || isNaN(v) ? "n/a" : (v === 0 ? "0" : C.formatKeyNumber(v, C.keyUnit(metric), 2)) + " per 1,000";
+    /* A count reads with thousands separators, as every other count on the page does ("10,043", not "10043"). */
+    if ((def.format || "int") === "int" && typeof v === "number" && isFinite(v)) return intComma(v);
     return C.formatValue(v, def.format || "int");
+  }
+  /* A country the map draws off its color scale (C.fillClass: not monitored, a coverage gap, every outlet
+     inactive, no keyword list for its language, no China coverage in the window) and that has nothing in
+     the view is never an observed zero: the ranked list names it as the map key does, not as "0", and lists
+     it after every country on the scale. {text, title}, or null for a country on the scale or one with a value. */
+  var OFF_SCALE = {
+    nocoverage: {text: "Not monitored", title: "Not monitored: no outlets registered"},
+    gap: {text: "Coverage gap", title: "Coverage gap"},
+    inactive: {text: "No active outlet", title: "Outlets registered, none active"},
+    unreadable: {text: "No keyword list", title: "Monitored, but no keyword list for the outlets' language, and nothing found"},
+    nodata: {text: "No China coverage", title: "Monitored, but no China coverage in this window"}
+  };
+  function offScale(fill, value, entry) {
+    var o = OFF_SCALE[fill];
+    if (!o || (typeof value === "number" && value)) return null;
+    entry = entry || {};
+    var title = fill === "gap" && entry.gap_reason ? "Coverage gap: " + entry.gap_reason
+      : fill === "inactive" && entry.outlets_total ? plural(entry.outlets_total, "outlet") + " registered, none active" : o.title;
+    return {text: o.text, title: title};
+  }
+  /* Ranked rows with the countries off the scale (offScale) moved after the rest, each part in its order. */
+  function orderBarRows(rows, latestCountries) {
+    var on = [], off = [];
+    (rows || []).forEach(function (r) { (offScale(r.fill, r.value, (latestCountries || {})[r.iso]) ? off : on).push(r); });
+    return on.concat(off);
   }
   /* What a share of monitored output divides by, named for the heading of the ranked list and the panel. */
   function outputShareLabel() {
@@ -1851,7 +1878,7 @@
       if (p.cls === "gap") html += '<div class="muted">Coverage gap: ' + esc(e.gap_reason) + '</div>';
       else if (p.cls === "inactive") html += '<div class="muted">' + e.outlets_total + ' outlets registered, none active.</div>';
       else {
-        html += '<div>' + esc(metricLabel()) + (routeActive() ? ', ' + esc(lowerLabel(routeLabel(state.route))) : '') + ': <strong>' + (p.cls === "withheld" ? esc(relayText(relayFor(e), 0)) : C.formatValue(mv.value, metricDef().format) + (mv.provisional ? " (provisional)" : "")) + '</strong></div>';
+        html += '<div>' + esc(metricLabel()) + (routeActive() ? ', ' + esc(lowerLabel(routeLabel(state.route))) : '') + ': <strong>' + (p.cls === "withheld" ? esc(relayText(relayFor(e), 0)) : (metricDef().allItems ? C.formatValue(mv.value, metricDef().format) : valueText(mv.value, state.metric)) + (mv.provisional ? " (provisional)" : "")) + '</strong></div>';
         if (mv.note && mv.value === null) html += '<div class="muted">' + esc(mv.note) + '</div>';
         html += '<div class="muted">State origin ' + plural(mv.aAll, "placement") + ' of ' + plural(mv.underlying, "underlying item") + (agg.underlyingSummed ? ' (summed day by day)' : '') + (mv.paidRelease ? ' (paid press releases: ' + plural(mv.paidRelease, "placement") + ' of ' + plural(mv.underlyingPaid, "item") + ')' : '') + '; unchecked state sourcing ' + esc(relayText(relayFor(e), mv.b)) + (relayFor(e).visible && mv.b ? ' (' + plural(mv.underlyingB, "underlying item") + ')' : '') + '; flagged for the model, not yet judged ' + mv.pending + '; independent ' + mv.c + (mv.undetermined ? '; undetermined, excluded from the counts, ' + mv.undetermined : '') + '; ' + esc(windowLabel()) + '</div>';
         html += '<div class="muted">' + e.outlets_active + ' active outlets, ' + e.feeds_ok + ' of ' + e.feeds_total + ' feeds healthy</div>';
@@ -1885,8 +1912,7 @@
   /* ------------------------------------------------------------------ bars */
   var BARS_SMALL = 25;
   function renderBars(agg) {
-    var rows = rankedRows(agg);
-    var fmt = metricDef().format || "int";
+    var rows = orderBarRows(rankedRows(agg), state.latest.countries);
     var max = d3.max(rows, function (r) { return r.value || 0; }) || 1;
     var itemsMeasure = metricDef().measure;
     var showItems = (itemsMeasure === "a" || itemsMeasure === "b") && state.basis === "count" && !routeActive();
@@ -1909,12 +1935,14 @@
       var cls = r.fill === "value" ? "" : r.fill;
       var entry = state.latest.countries[r.iso] || {};
       var warns = countryWarnings(entry, agg);
-      var num = r.fill === "withheld" ? relayText(relayFor(entry), 0) : fmt === "pct" ? valueText(r.value, state.metric) : C.formatValue(r.value, fmt);
+      var off = offScale(r.fill, r.value, entry);
+      var num = off ? off.text : r.fill === "withheld" ? relayText(relayFor(entry), 0) : valueText(r.value, state.metric);
       /* Article count and underlying-item count used to run together with only a CSS gap between
          them; spelled out as "290 articles, 211 underlying items" they cannot be misread as one number. */
       var itemsCount = itemsMeasure === "b" ? r.unverified_relay_underlying_items : r.state_origin_underlying_items;
-      var numHtml = (showItems && r.value)
-        ? esc(num) + ' articles<span class="items" title="' + esc(agg && agg.underlyingSummed ? C.UNDERLYING_SUMMED : 'Underlying items: syndicated placements of one item, and one item placed on several days of the window, count once') + '">, ' + esc(itemsCount) + ' underlying items</span>'
+      var numHtml = off ? '<span class="off-scale" title="' + esc(off.title) + '">' + esc(num) + '</span>'
+        : (showItems && r.value)
+        ? esc(num) + (r.value === 1 ? ' article' : ' articles') + '<span class="items" title="' + esc(agg && agg.underlyingSummed ? C.UNDERLYING_SUMMED : 'Underlying items: syndicated placements of one item, and one item placed on several days of the window, count once') + '">, ' + esc(valueText(itemsCount, "count_a")) + (itemsCount === 1 ? ' underlying item' : ' underlying items') + '</span>'
         : esc(num);
       return '<div class="bar-row" role="button" tabindex="0" aria-label="' + esc(r.name + ", " + num + (warns.length ? ", data warning" : "")) + '" data-iso="' + esc(r.iso) + '"><span>' + esc(r.name) + '</span><span><span class="bar ' + cls + '" style="width:' + (r.fill === "value" ? w : (r.fill === "nocoverage" ? 100 : 6)) + '%"></span></span>' +
         '<span class="num">' + numHtml + '</span>' +
@@ -2718,7 +2746,7 @@
     /* A share of monitored output names what it divides by in this country, and reads per 1,000 items. */
     var shareHead = metricDef().allItems ? measureNounFor(metricDef().measure).replace(/^./, function (c) { return c.toUpperCase(); }) + ' per 1,000 items published by ' +
       (entry.top_outlets_ranked ? 'its ' + (entry.top_outlets || '') + ' audience ranked outlets' : 'all ' + (entry.top_outlets || entry.outlets_active || '') + ' active monitored outlets') : null;
-    html += '<p>' + esc(shareHead || metricLabel()) + (routeActive() ? ', ' + esc(lowerLabel(routeLabel(state.route))) : '') + ', ' + esc(windowLabel()) + ': <strong>' + (mv.withheld ? esc(relayText(relay, 0)) : (metricDef().allItems ? valueText(mv.value, state.metric).replace(/ per 1,000$/, '') : C.formatValue(mv.value, metricDef().format)) + (mv.provisional ? " (provisional)" : "")) + '</strong></p>';
+    html += '<p>' + esc(shareHead || metricLabel()) + (routeActive() ? ', ' + esc(lowerLabel(routeLabel(state.route))) : '') + ', ' + esc(windowLabel()) + ': <strong>' + (mv.withheld ? esc(relayText(relay, 0)) : (metricDef().allItems ? valueText(mv.value, state.metric).replace(/ per 1,000$/, '') : valueText(mv.value, state.metric)) + (mv.provisional ? " (provisional)" : "")) + '</strong></p>';
     if (mv.note && mv.value === null) html += '<p class="panel-note">' + esc(mv.note) + '</p>';
     /* The time series reads the loaded months; before the rest have loaded it says where it starts. */
     var miniFrom = loadedFrom();
@@ -3762,7 +3790,7 @@
   window.TrackerApp = {selectCountry: selectCountry, setDay: openDay, open: openView,
     /* Pure helpers, for tests/app_smoke.js. */
     helpers: {searchEntry: searchEntry, parseViewQuery: parseViewQuery, viewQuery: viewQuery, mergeQuery: mergeQuery, rankCountryMatches: rankCountryMatches, staleLines: staleLines, quietLines: quietLines, viewFields: viewFields,
-              monthKeys: monthKeys, valueText: valueText, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
+              monthKeys: monthKeys, valueText: valueText, offScale: offScale, orderBarRows: orderBarRows, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
               pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote}};
   document.addEventListener("tracker:select", function (ev) {

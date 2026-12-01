@@ -415,6 +415,8 @@ body.force-map #bars-wrap { display: none; }
 #bars .bar-row .bar.withheld { background: repeating-linear-gradient(45deg, var(--ink-2), var(--ink-2) 3px, var(--amber-deep) 3px, var(--amber-deep) 4px); }
 #bars .bar-row .bar.unreadable { background: repeating-linear-gradient(0deg, var(--ink-2), var(--ink-2) 3px, #3a4450 3px, #3a4450 4px); }
 #bars .bar-row .items { color: var(--ash); font-size: 0.74rem; margin-left: 0.3rem; }
+/* A country off the color scale is named, not counted (offScale in app.js). */
+#bars .bar-row .off-scale { color: var(--ash); font-size: 0.74rem; font-style: italic; letter-spacing: 0.01em; white-space: nowrap; }
 #bars .bar-warn { color: var(--warn); text-align: center; font-weight: 500; }
 .timeline svg.spark line.ruleset { stroke: var(--bone-soft); stroke-width: 1.2; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
 .timeline svg.spark line.gate { stroke: var(--gold-soft); stroke-width: 1.2; stroke-dasharray: 1 3; vector-effect: non-scaling-stroke; }
