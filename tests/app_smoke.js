@@ -218,5 +218,16 @@
   [H.loadText, H.loadSlowText, allThree, H.loadStatusText({loadError: true})].forEach(function (t) {
     assert(!/[\u2013\u2014]/.test(t) && !/\b(we|our)\b/i.test(t), "no dashes or first person: " + t);
   });
+  /* Keyboard focus across a redraw of the country panel (site QA 2026-11-30): the panel is drawn again whole, and
+     the focus used to drop to the top of the page. It goes back to the same element when the new panel has it,
+     from Load every day to the time series those days fill, and otherwise to the panel's heading; focus that was
+     not in the panel is left alone. */
+  var has = function (ids) { return function (id) { return ids.indexOf(id) !== -1; }; };
+  assert(H.panelFocusAfter(null, has(["panel-close"])) === null && H.panelFocusAfter(undefined, has([])) === null, "focus elsewhere is left alone");
+  assert(H.panelFocusAfter("panel-link", has(["panel-close", "panel-link", "mini"])) === "panel-link", "Copy link keeps the focus");
+  assert(H.panelFocusAfter("mini-load", has(["panel-close", "mini"])) === "mini", "Load every day hands the focus to the time series");
+  assert(H.panelFocusAfter("mini-load", has(["panel-close"])) === "heading", "no time series: the heading");
+  assert(H.panelFocusAfter("panel-close", has([])) === "heading", "Close leaves Select a country: the heading");
+  assert(H.panelFocusAfter("", has(["panel-close", "mini"])) === "heading", "a jump button or article link without an id: the heading");
   console.log("app smoke ok");
 })();

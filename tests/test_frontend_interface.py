@@ -358,3 +358,41 @@ def test_map_card_says_it_is_loading_and_points_to_problems():
     assert ".map-card > .load-status[hidden] { display: none; }" in css
     added = status.group(0) + css[css.index("/* Load status"):] + body
     assert "\u2014" not in added and "\u2013" not in added
+
+
+def test_keyboard_focus_survives_redraws_and_follows_the_country():
+    """Keyboard focus (site QA 2026-11-30): the ranked list and the country panel are drawn again whole, so Enter on a
+    ranked list row, a Jump to the top 3 button, Close, Load every day or a country row of the theme grid used to drop
+    the focus to the top of the page, and a disabled waiting button dropped it too. Each redraw now gives the focus
+    back to what replaced the element that had it (the panel's choice is panelFocusAfter, checked in
+    tests/app_smoke.js); Close pressed from the keyboard returns to the country's row when the list is on screen;
+    opening a country from What we found or an unusual day on a wide screen moves the focus up with the page."""
+    app = _app()
+    def fn(name):
+        m = re.search(r"\n  function %s\(.*?(?=\n  (?:function |var |/\*))" % re.escape(name), app, re.S)
+        assert m, name
+        return m.group(0)
+    assert "focusPanelHeading();" in fn("revealPanel")
+    focus = fn("focusQuietly")
+    assert "preventScroll: true" in focus and 'node.setAttribute("tabindex", "-1")' in focus
+    panel = app[app.index("  function renderPanel() {"):app.index("  function keepTableRoles(")]
+    assert "var had = focusedIn(body), focusWas = had ? had.id || \"\" : null;" in panel
+    # every way out of renderPanel gives the focus back: the empty panel, no entry, a coverage gap, a country
+    assert panel.count("restorePanelFocus(focusWas);") == 4 and panel.count("return;") == 4
+    assert panel.index("renderMini(iso, relay);") < panel.rindex("restorePanelFocus(focusWas);"), "the time series has its tabindex first"
+    assert "loadAllBtn.disabled" not in panel and 'loadAllBtn.setAttribute("aria-disabled", "true")' in panel
+    bars = fn("renderBars")
+    assert "var hadFocus = focusedIn(el(\"bars\"));" in bars and "focusQuietly(barRow(focusIso))" in bars
+    close = fn("bindClose")
+    assert "ev.detail === 0" in close and "focusOpener(was)" in close
+    assert "row.getClientRects().length" in fn("focusOpener")
+    assert 'focusQuietly(document.querySelector("#theme-grid tbody th.c-country")' in app
+    assert "focusPanelHeading();" in fn("openCountryFromFindings")
+    listener = app[app.index('document.addEventListener("tracker:select"'):]
+    assert "focusPanelHeading();" in listener[:500]
+    daily = fn("exportDaily")
+    assert '.disabled = true' not in daily and 'btn.setAttribute("aria-disabled", "true")' in daily
+    css = (DOCS / "style.css").read_text(encoding="utf-8")
+    assert 'button[aria-disabled="true"], button[aria-disabled="true"]:hover {' in css
+    added = fn("focusQuietly") + fn("panelFocusAfter") + fn("focusOpener") + panel + bars + close + daily
+    assert "\u2014" not in added and "\u2013" not in added

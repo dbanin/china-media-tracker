@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "112";
+  var ASSET_VERSION = "113";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -977,6 +977,8 @@
     selectCountry(iso);
     if (window.matchMedia && window.matchMedia("(max-width: 1100px)").matches) { revealPanel(true); return; }
     var card = el("map-card"); if (card && card.scrollIntoView) card.scrollIntoView({behavior: scrollBehavior(), block: "start"});
+    /* The page has moved up to the map: the focus goes with it, to the panel that now shows the country. */
+    focusPanelHeading();
   }
   function renderTop10() {
     var box = el("top10");
@@ -1971,6 +1973,10 @@
   /* ------------------------------------------------------------------ bars */
   var BARS_SMALL = 25;
   function renderBars(agg) {
+    /* Opening a row draws the list again, as every change of the view does: the row that had the focus
+       (or the Show all button) gets it back, so Enter on a row leaves a keyboard reader on that row. */
+    var hadFocus = focusedIn(el("bars"));
+    var focusIso = hadFocus && hadFocus.classList.contains("bar-row") ? hadFocus.getAttribute("data-iso") : null, focusId = hadFocus ? hadFocus.id : "";
     var rows = orderBarRows(rankedRows(agg), state.latest.countries);
     var max = d3.max(rows, function (r) { return r.value || 0; }) || 1;
     var itemsMeasure = metricDef().measure;
@@ -2036,6 +2042,7 @@
         if (ev.key === "Enter" || ev.key === " " || ev.key === "Spacebar") { ev.preventDefault(); open(); }
       });
     });
+    if (focusIso !== null) focusQuietly(barRow(focusIso)); else if (focusId) focusQuietly(el(focusId));
   }
 
   /* ------------------------------------------------------ who publishes it */
@@ -2533,8 +2540,14 @@
       if (th) { toggleSort(th.getAttribute("data-theme"), kb ? '#theme-grid th[data-theme="' + cssId(th.getAttribute("data-theme")) + '"]' : null); return true; }
       var row = ev.target.closest("tr[data-theme-row]");
       if (row) { toggleSort(row.getAttribute("data-theme-row"), kb ? '#theme-grid tr[data-theme-row="' + cssId(row.getAttribute("data-theme-row")) + '"] th' : null); return true; }
+      /* The grid turns into the country's days, so the row the keyboard was on is gone: the focus moves to
+         the first theme row of the new grid. */
       var tr = ev.target.closest("tr[data-iso]");
-      if (tr) { selectCountry(tr.getAttribute("data-iso")); return true; }
+      if (tr) {
+        selectCountry(tr.getAttribute("data-iso"));
+        if (kb) focusQuietly(document.querySelector("#theme-grid tbody th.c-country") || document.querySelector("#theme-focus li[data-theme]"));
+        return true;
+      }
       return false;
     }
     function onKey(action) {
@@ -2601,9 +2614,57 @@
     if (!force && !(top > vh - 48)) return false;
     var smooth = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (panel.scrollIntoView) panel.scrollIntoView({behavior: smooth ? "smooth" : "auto", block: "start"});
-    var h = panel.querySelector("h2");
-    if (h) { h.setAttribute("tabindex", "-1"); try { h.focus({preventScroll: true}); } catch (e) { h.focus(); } }
+    focusPanelHeading();
     return true;
+  }
+
+  /* ------------------------------------------------------- keyboard focus
+     The ranked list and the country panel are drawn again whole on every change, so the row, button or
+     link a keyboard reader was on is replaced, and the focus fell back to the top of the page: the next
+     Tab started again at the masthead. A redraw now puts the focus back on what replaced that element,
+     and an action whose own control goes away hands the focus to its result: the panel's heading when a
+     country opens, and on Close, the ranked list row the country was opened from, when it is on screen. */
+  /* Focuses node without scrolling to it; an element that cannot take the focus is made able to, from
+     script only (tabindex -1). Returns whether it took it. */
+  function focusQuietly(node) {
+    if (!node || typeof node.focus !== "function") return false;
+    if (!/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(node.tagName) && !node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
+    try { node.focus({preventScroll: true}); } catch (e) { node.focus(); }
+    return document.activeElement === node;
+  }
+  function focusPanelHeading() { var p = el("panel"); return focusQuietly(p && p.querySelector("h2")); }
+  /* The element inside root that has the focus, or null. */
+  function focusedIn(root) {
+    var a = document.activeElement;
+    return a && root && a !== root && typeof root.contains === "function" && root.contains(a) ? a : null;
+  }
+  /* Where the focus goes after the country panel is drawn again. was is the id of the element in the
+     panel that had the focus ("" for one without an id) or null when the focus was elsewhere; has(id)
+     says whether the new panel holds an element with that id. The same element when it is still there;
+     the time series for the Load every day button, which goes once the days have loaded; otherwise the
+     panel's heading. null leaves the focus where it is. Pure. */
+  function panelFocusAfter(was, has) {
+    if (was === null || was === undefined) return null;
+    if (was && has(was)) return was;
+    if (was === "mini-load" && has("mini")) return "mini";
+    return "heading";
+  }
+  function restorePanelFocus(was) {
+    var body = el("panel-body");
+    var to = panelFocusAfter(was, function (id) { var n = el(id); return !!(n && body && body.contains(n)); });
+    if (to === "heading") focusPanelHeading(); else if (to) focusQuietly(el(to));
+  }
+  /* The ranked list row of a country, matched on its data-iso (a "name:" outline can hold any character). */
+  function barRow(iso) {
+    var rows = el("bars") ? el("bars").querySelectorAll(".bar-row") : [];
+    for (var i = 0; i < rows.length; i++) if (rows[i].getAttribute("data-iso") === iso) return rows[i];
+    return null;
+  }
+  /* Close, pressed from the keyboard: back to the country's row in the ranked list when the list is on
+     screen; otherwise the focus stays on the panel's heading, which the redraw gave it. */
+  function focusOpener(iso) {
+    var row = iso ? barRow(iso) : null;
+    if (row && row.getClientRects().length) row.focus();
   }
   function countryName(iso) { return String(iso).indexOf("name:") === 0 ? String(iso).slice(5) : (state.names[iso] || iso); }
   /* The day the relay on the owner's machine was stopped (meta.relay_collector.retired_on), or null. */
@@ -2767,6 +2828,8 @@
 
   function renderPanel() {
     var body = el("panel-body");
+    /* The panel is drawn again whole: what had the focus in it gets it back afterwards (restorePanelFocus). */
+    var had = focusedIn(body), focusWas = had ? had.id || "" : null;
     /* A selected country widens the panel on a wide screen (style.css), so its time series has room. */
     var panelMain = el("panel") && el("panel").parentNode;
     if (panelMain && panelMain.classList) panelMain.classList.toggle("country-open", !!state.selected);
@@ -2794,6 +2857,7 @@
       Array.prototype.forEach.call(body.querySelectorAll(".ps-btn"), function (btn) {
         btn.addEventListener("click", function () { selectCountry(btn.getAttribute("data-iso")); });
       });
+      restorePanelFocus(focusWas);
       return;
     }
     var iso = state.selected;
@@ -2801,8 +2865,8 @@
     var name = iso.indexOf("name:") === 0 ? iso.slice(5) : (state.names[iso] || iso);
     var agg = currentAgg();
     var html = '<button class="close" id="panel-close">Close</button><button type="button" class="close panel-link" id="panel-link" title="Copies a link that opens this country with the measure, basis, window, day and filters now chosen">Copy link</button><h2>' + esc(name) + '</h2>';
-    if (!entry) { html += '<p class="muted">No monitored outlets in ' + esc(name) + '. This is absence of data, not absence of content. To add coverage, add an outlet with a working feed to sources/outlets.yaml, or record the reason in sources/gaps.yaml.</p>'; body.innerHTML = html; bindClose(); return; }
-    if (entry.coverage === "gap") { html += '<p class="warn">Coverage gap: ' + esc(entry.gap_reason) + '</p>'; body.innerHTML = html; bindClose(); return; }
+    if (!entry) { html += '<p class="muted">No monitored outlets in ' + esc(name) + '. This is absence of data, not absence of content. To add coverage, add an outlet with a working feed to sources/outlets.yaml, or record the reason in sources/gaps.yaml.</p>'; body.innerHTML = html; bindClose(); restorePanelFocus(focusWas); return; }
+    if (entry.coverage === "gap") { html += '<p class="warn">Coverage gap: ' + esc(entry.gap_reason) + '</p>'; body.innerHTML = html; bindClose(); restorePanelFocus(focusWas); return; }
     countryWarnings(entry, agg).forEach(function (w) { html += '<p class="warn">Warning: ' + esc(w) + '</p>'; });
     var countryNote = state.content && state.content.country_notes && state.content.country_notes[iso];
     if (countryNote) html += '<div class="panel-note-box"><h3>Why this number</h3><p>' + linkifyHtml(countryNote) + '</p></div>';
@@ -2877,8 +2941,14 @@
     keepTableRoles(body.querySelector(".panel-breakdown"));
     bindClose();
     var loadAllBtn = el("mini-load");
-    if (loadAllBtn) loadAllBtn.addEventListener("click", function () { loadAllBtn.disabled = true; loadAllBtn.textContent = "Loading"; ensureAllMonths(); });
+    /* Marked busy rather than disabled: a disabled button drops the focus, and once the days arrive the
+       panel is drawn again and the focus moves on to the time series they fill (panelFocusAfter). */
+    if (loadAllBtn) loadAllBtn.addEventListener("click", function () {
+      if (loadAllBtn.getAttribute("aria-disabled") === "true") return;
+      loadAllBtn.setAttribute("aria-disabled", "true"); loadAllBtn.textContent = "Loading"; ensureAllMonths();
+    });
     renderMini(iso, relay);
+    restorePanelFocus(focusWas);
     loadArticles(iso);
   }
 
@@ -2894,7 +2964,9 @@
     });
   }
   function bindClose() {
-    var b = el("panel-close"); if (b) b.addEventListener("click", function () { selectCountry(null); });
+    /* A click with no pointer behind it (detail 0) came from the keyboard: only then does the focus go back
+       to the list row, so a mouse reader's page never jumps. */
+    var b = el("panel-close"); if (b) b.addEventListener("click", function (ev) { var was = state.selected; selectCountry(null); if (ev && ev.detail === 0) focusOpener(was); });
     var l = el("panel-link"); if (l) l.addEventListener("click", function () { copyViewLink(l); });
   }
 
@@ -3520,8 +3592,15 @@
   }
   function exportDaily() {
     /* The daily table is every day, so it waits for the months not loaded yet. */
-    var wait = ensureAllMonths();
-    if (wait) { el("export-daily").disabled = true; wait.then(function () { el("export-daily").disabled = false; exportDaily(); }); return; }
+    /* Marked busy rather than disabled while it waits, as a disabled button drops the focus to the top of
+       the page; a second press meanwhile does nothing, so the file is saved once. */
+    var btn = el("export-daily"), wait = ensureAllMonths();
+    if (wait) {
+      if (btn && btn.getAttribute("aria-disabled") === "true") return;
+      if (btn) btn.setAttribute("aria-disabled", "true");
+      wait.then(function () { if (btn) btn.removeAttribute("aria-disabled"); exportDaily(); });
+      return;
+    }
     var rows = [];
     var cite = C.citation(new Date().toISOString().slice(0, 10), CITATION_AUTHOR);
     var routeCols = routeList().map(function (r) { return "route_" + r.id; }).concat(arrivalList().map(function (r) { return "arrival_" + r.id; }));
@@ -3934,11 +4013,13 @@
               monthKeys: monthKeys, valueText: valueText, offScale: offScale, orderBarRows: orderBarRows, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
               pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, wideTableState: wideTableState, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote,
-              themeDayTotal: themeDayTotal, themeCurveSubject: themeCurveSubject, loadStatusText: loadStatusText, loadText: LOAD_TEXT, loadSlowText: LOAD_SLOW_TEXT, articlesShownText: articlesShownText, articlePage: ARTICLE_PAGE}};
+              themeDayTotal: themeDayTotal, themeCurveSubject: themeCurveSubject, loadStatusText: loadStatusText, loadText: LOAD_TEXT, loadSlowText: LOAD_SLOW_TEXT, articlesShownText: articlesShownText, articlePage: ARTICLE_PAGE, panelFocusAfter: panelFocusAfter}};
   document.addEventListener("tracker:select", function (ev) {
     var d = (ev && ev.detail) || {};
     openView(d);
     revealView(d.iso);
+    /* An unusual day opened from the themes moves the page up to the map; the focus goes with it. */
+    if (d.iso && state.selected) focusPanelHeading();
   });
 
   /* The preliminary figures banner (in the page notes above the footer, for now). index.html carries its default text, so it shows
