@@ -22,6 +22,26 @@ def test_measures_smoke():
         assert r.returncode == 0, f.name + ": " + r.stdout + r.stderr
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_scale_windows_smoke():
+    """The map's and theme grid's pooled color scales slide one window along the days instead of summing
+    each of up to 60 windows afresh, and give the same scale (tests/smoke_scale_windows.js)."""
+    r = subprocess.run(["node", str(ROOT / "tests" / "smoke_scale_windows.js")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_scale_caps_do_not_sum_each_window_afresh():
+    """Summing 60 windows of 30 days afresh held the page for about a third of a second on load and on every
+    switch of measure, basis, route or mode; both caps read the days once through the sliding helpers."""
+    compute = (ROOT / "docs" / "compute.js").read_text(encoding="utf-8")
+    for name, helper, fresh in (("scaleCap", "slidingCounts(months, windowDays)", "aggregateWindow("),
+                                ("themeScaleCap", "slidingThemes(months, windowDays)", "aggregateThemes(")):
+        start = compute.index("function " + name + "(")
+        nxt = re.search(r"\n  function \w+\(", compute[start + 1:])
+        body = compute[start:start + 1 + nxt.start()]
+        assert helper in body and fresh not in body, name
+
+
 MEASURE_IDS = ("alteration", "speed", "doctrine", "spikes", "calendar", "engagement", "syndication", "exposure")
 
 

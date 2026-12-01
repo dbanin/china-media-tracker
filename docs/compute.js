@@ -370,6 +370,70 @@
     return v[lo] + (v[hi] - v[lo]) * (pos - lo);
   }
 
+  /* ------------------------------------------------------------ pooled windows
+     scaleCap and themeScaleCap read the window ending on each of up to 60 dates. Summing every window
+     afresh read each day of a 30 day window 30 times over, which held the page for a third of a second
+     on load and again on every switch of measure, basis or route. These read the days in date order
+     instead: a day is added once when it enters the window and taken off once when it leaves it. Every
+     count is a whole number, so a window reached this way holds exactly the sums a fresh one would.
+     slide(months, windowDays, apply) returns a function of an end date, called with end dates in
+     ascending order, that brings the window to end there; apply(entry, sign) adds (+1) or removes (-1) one
+     day's entry. windowDays null is all time up to the end date, as in aggregateWindow. */
+  function slide(months, windowDays, apply) {
+    var days = listDays(months), hi = 0, lo = 0;
+    return function (endDate) {
+      var start = windowDays ? shiftDate(endDate, -(windowDays - 1)) : null;
+      while (hi < days.length && days[hi] <= endDate) { var e = dayEntry(months, days[hi++]); if (e) apply(e, 1); }
+      while (start && lo < hi && days[lo] < start) { var x = dayEntry(months, days[lo++]); if (x) apply(x, -1); }
+    };
+  }
+  /* The end dates in ascending order, which slide needs; scaleCap and themeScaleCap pool every value, so
+     the order they are read in changes nothing. */
+  function inDateOrder(dates) {
+    return dates.filter(function (d) { return !!d; }).sort();
+  }
+  /* The parts of aggregateWindow that scaleCap's values read, every country kept: the per country counts,
+     the human-reviewed labels and the route and arrival tallies, which a ctxFor reads through routeCount
+     when a route is chosen. Its distinct underlying items and day lists are left
+     out (the uniqA and uniqAB here are day sums), because no map value is read from them. The returned
+     object is reused from one end date to the next, so it is read before the next call. */
+  function slidingCounts(months, windowDays) {
+    var agg = {countries: {}, reviewed: {}, routes: {}, arrivals: {}};
+    function nested(dst, src, sign) {
+      Object.keys(src || {}).forEach(function (iso) {
+        var s = src[iso], t = dst[iso] || (dst[iso] = {});
+        Object.keys(s || {}).forEach(function (k) { t[k] = (t[k] || 0) + sign * (s[k] || 0); });
+      });
+    }
+    var move = slide(months, windowDays, function (e, sign) {
+      Object.keys(e.countries || {}).forEach(function (c) {
+        var t = agg.countries[c] || (agg.countries[c] = emptyCounts()), src = e.countries[c];
+        for (var k in EMPTY) t[k] += sign * ((src && src[k]) || 0);
+      });
+      Object.keys(e.reviewed || {}).forEach(function (c) {
+        var t = agg.reviewed[c] || (agg.reviewed[c] = {A: 0, B: 0, C: 0, N: 0}), r = e.reviewed[c] || {};
+        t.A += sign * (r.A || 0); t.B += sign * (r.B || 0); t.C += sign * (r.C || 0); t.N += sign * (r.N || 0);
+      });
+      nested(agg.routes, e.routes, sign);
+      nested(agg.arrivals, e.arrivals, sign);
+    });
+    return function (endDate) { move(endDate); return agg; };
+  }
+  /* aggregateThemes over the same sliding window, every country kept; the object is reused likewise. */
+  function slidingThemes(months, windowDays) {
+    var out = {};
+    var move = slide(months, windowDays, function (e, sign) {
+      Object.keys(e.themes || {}).forEach(function (iso) {
+        var src = e.themes[iso], dst = out[iso] || (out[iso] = {});
+        Object.keys(src || {}).forEach(function (t) {
+          var v = src[t] || [], cur = dst[t] || (dst[t] = [0, 0, 0, 0]);
+          cur[0] += sign * (v[0] || 0); cur[1] += sign * (v[1] || 0); cur[2] += sign * (v[2] || 0); cur[3] += sign * (v[3] || 0);
+        });
+      });
+    });
+    return function (endDate) { move(endDate); return out; };
+  }
+
   /* The color scale is fixed for a metric and window across the whole timeline: the cap is the 95th
      percentile of every positive value on every sampled end date, not of the day shown, so a shade
      means the same number on every date. At most maxSamples end dates are read, spread evenly.
@@ -383,8 +447,9 @@
     var vals = [], fullVals = [];
     var countries = (latest && latest.countries) || {};
     var firstDay = listDays(months)[0];
-    pick.forEach(function (d) {
-      var agg = aggregateWindow(months, d, windowDays);
+    var windowAt = slidingCounts(months, windowDays);
+    inDateOrder(pick).forEach(function (d) {
+      var agg = windowAt(d);
       /* A window that reaches back before the first collected day holds only part of its days. */
       var full = !windowDays || !firstDay || shiftDate(d, -(windowDays - 1)) >= firstDay;
       Object.keys(countries).forEach(function (iso) {
@@ -420,8 +485,9 @@
     if (dates.length <= n) pick = dates.slice();
     else for (var i = 0; i < n; i++) pick.push(dates[Math.round(i * (dates.length - 1) / (n - 1))]);
     var vals = [], max = null;
-    pick.forEach(function (d) {
-      var by = aggregateThemes(months, d, windowDays);
+    var themesAt = slidingThemes(months, windowDays);
+    inDateOrder(pick).forEach(function (d) {
+      var by = themesAt(d);
       Object.keys(by).forEach(function (c) {
         if (iso ? c !== iso : c === WORLDWIDE_ISO) return;
         (themeIds || Object.keys(by[c])).forEach(function (t) {
@@ -1588,7 +1654,7 @@
           distributionTotals: distributionTotals, distributionFindings: distributionFindings, stateOriginInWindow: stateOriginInWindow, allTimeInWindow: allTimeInWindow, itemsInWindow: itemsInWindow, itemsText: itemsText, paidReleaseText: paidReleaseText, setPaidReleaseRoutes: setPaidReleaseRoutes, paidReleaseCount: paidReleaseCount, topCountryInWindow: topCountryInWindow, topCountriesInWindow: topCountriesInWindow, MIN_SHARE_DENOMINATOR: MIN_SHARE_DENOMINATOR, MIN_ALL_ITEMS_DENOMINATOR: MIN_ALL_ITEMS_DENOMINATOR, MIN_OUTLETS_FOR_OUTPUT_SHARE: MIN_OUTLETS_FOR_OUTPUT_SHARE,
           RELAY_NOT_MEASURED: RELAY_NOT_MEASURED, RELAY_WITHHELD: RELAY_WITHHELD, RELAY_PROVISIONAL: RELAY_PROVISIONAL, UNDERLYING_SUMMED: UNDERLYING_SUMMED,
           emptyCounts: emptyCounts, addInto: addInto, listDays: listDays, dayEntry: dayEntry, shiftDate: shiftDate,
-          aggregateWindow: aggregateWindow, aggregateThemes: aggregateThemes, MEASURE_INDEX: MEASURE_INDEX, METRICS: METRICS, BASES: BASES, GRID: GRID, gridMetric: gridMetric, basisAvailable: basisAvailable,
+          aggregateWindow: aggregateWindow, aggregateThemes: aggregateThemes, slidingCounts: slidingCounts, slidingThemes: slidingThemes, MEASURE_INDEX: MEASURE_INDEX, METRICS: METRICS, BASES: BASES, GRID: GRID, gridMetric: gridMetric, basisAvailable: basisAvailable,
           metricValue: metricValue, routeCount: routeCount, fillClass: fillClass, scaleCap: scaleCap, relayStatus: relayStatus,
           formatValue: formatValue, percentile: percentile, themeScaleCap: themeScaleCap, themeGridRows: themeGridRows, CAP_UPDATE_NOTE: CAP_UPDATE_NOTE,
           KEY_STEPS: KEY_STEPS, MEASURE_NAMES: MEASURE_NAMES, BASIS_NAMES: BASIS_NAMES, metricParts: metricParts, lowerFirst: lowerFirst, PROPER_OPENERS: PROPER_OPENERS, WHOLE_UNIT: WHOLE_UNIT, keyUnit: keyUnit,
