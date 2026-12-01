@@ -54,6 +54,30 @@
   assert(h.indexOf("Timing, not cause") !== -1, "the caveat");
   assert(h.indexOf("Too few days to test: 0 usable window days, 20 normal and 20 other comparison days") !== -1, "an untested window in one line");
   assert(!/[–—]/.test(h), "no dashes");
+  /* Readability of 2026-12-01: the result and its caveat lead, each begun window is one scannable line whose
+     figures open beneath it, and windows not yet begun keep their one line of dates in view. */
+  assert(h.indexOf('class="cal-result"') !== -1 && h.indexOf('class="cal-result"') < h.indexOf("Timing, not cause") &&
+         h.indexOf("Timing, not cause") < h.indexOf('<ul class="cal-list">'), "the result, then the caveat, before the windows");
+  assert(h.split("1 of 1 ended windows").length === 2 && h.split("Timing, not cause").length === 2, "the result and the caveat said once");
+  assert(/<li class="cal-item cal-open"><details><summary><span class="cal-row"><span class="cal-date">1 Oct to 7 Oct<\/span><span class="cal-name">National Day &lt;b&gt;and&lt;\/b&gt; Golden Week <span class="cal-verdict">raised<\/span><\/span><\/span><\/summary><span class="cal-why">Against normal days/.test(h),
+         "a tested window: date, name and verdict in the summary, its figures beneath");
+  assert(h.indexOf('<span class="cal-verdict">not tested</span>') !== -1 && /cal-item cal-open cal-muted"><details><summary>.*Long March/.test(h), "an untested window says so in its line and still opens");
+  assert(/cal-item cal-muted"><span class="cal-row"><span class="cal-date">5 Nov to 10 Nov<\/span><span class="cal-name">CIIE<\/span><span class="cal-why">Window 2 Nov/.test(h), "an upcoming window stays one open line");
+  assert(h.indexOf('<button type="button" class="cal-toggle" aria-expanded="false">Open every window</button>') !== -1, "one control opens every window");
+  /* the control, against a stand-in slot */
+  var handler = null, dets = [{open: false}, {open: true}], attrs = {"aria-expanded": "false"};
+  var btn = {textContent: "Open every window", getAttribute: function (k) { return attrs[k]; }, setAttribute: function (k, v) { attrs[k] = v; }};
+  var live = {hidden: true, innerHTML: "", addEventListener: function (t, f) { if (t === "click") handler = f; },
+              querySelectorAll: function (q) { return q === ".cal-open > details" ? dets : []; }};
+  M.get("calendar").render(prov, data, {id: "calendar", slot: live, section: null, meta: {}, names: {}, esc: M.esc, M: M});
+  M.get("calendar").render(prov, data, {id: "calendar", slot: live, section: null, meta: {}, names: {}, esc: M.esc, M: M});
+  var hit = {target: {closest: function (q) { return q === ".cal-toggle" ? btn : null; }}};
+  handler(hit);
+  assert(dets[0].open && dets[1].open && attrs["aria-expanded"] === "true" && btn.textContent === "Close every window", "the control opens every window");
+  handler(hit);
+  assert(!dets[0].open && !dets[1].open && attrs["aria-expanded"] === "false" && btn.textContent === "Open every window", "and closes them again");
+  handler({target: {closest: function () { return null; }}});
+  assert(!dets[0].open, "other clicks leave the windows alone");
 
   /* Stress test of 2026-10-29 */
   assert(C.nextDay("2026-10-28") === "2026-10-29" && C.nextDay("2026-12-31") === "2027-01-01" && C.nextDay("2028-02-28") === "2028-02-29", "the next day in any time zone");
@@ -88,6 +112,8 @@
   assert(slot.innerHTML.indexOf("Too few days to test: 0 usable window days, 20 normal and 20 other comparison days; normal days are never enough: at most 6 days within 56 either side lie outside every window.") !== -1, "an untested, starved window in one sentence");
   assert(h2.indexOf("Shares days with National Day &lt;b&gt;and&lt;/b&gt; Golden Week") !== -1, "overlapping windows named");
   assert(h2.indexOf("Window still running to 1 Nov") !== -1, "running window");
+  assert(h2.indexOf('<span class="cal-name">Plenum <span class="cal-verdict">raised so far</span> <span class="cal-shares">shares days with 1 other window</span>') !== -1,
+         "a running window's line says its verdict is so far, and that it shares days");
   assert(h2.indexOf("Added or changed after the pre-registration") !== -1 && h2.indexOf("Added or changed on 29 Oct 2026, after the pre-registration.") !== -1, "added later shown apart");
   assert(h2.split('<span class="cal-name">Two Sessions').length === 2, "an added later window is listed once");
   assert(h2.indexOf("Canton Fair phase 3") !== -1 && h2.indexOf("Canton Fair phase 3") < h2.indexOf("fixed in advance</p>"), "a retrospective window not yet begun in the record stays with the retrospective ones");

@@ -161,26 +161,47 @@
 /* ==== BEGIN calendar ==== */
 /* The propaganda calendar under the unusual days (docs/m_calendar.js): the same rule and rhythm. */
 #themes #findings-calendar-wrap { margin: 1.6rem 0 0; padding: 1.1rem 0 0; border-top: 1px solid var(--rule); max-width: none; }
-#findings-calendar .m-calendar { max-width: 46rem; }
+#findings-calendar .m-calendar { max-width: 54rem; }
 #findings-calendar .cal-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: var(--s1); }
 #findings-calendar .cal-title { font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); }
 #findings-calendar .cal-sub { color: var(--bone-soft); font-size: 0.92rem; max-width: 70ch; margin: 0 0 var(--s1); }
+#findings-calendar .cal-result { color: var(--bone); font-size: 0.92rem; max-width: 70ch; margin: var(--s2) 0 0; padding-left: 12px; border-left: 1px solid var(--gold); }
+#findings-calendar .cal-result + .cal-foot { padding-left: 13px; margin-top: 6px; }
+#findings-calendar .cal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ash); font-size: 0.84rem; margin: var(--s2) 0 0; }
+#findings-calendar .cal-toggle { font: inherit; color: var(--gold); background: none; border: 1px solid var(--rule-strong); border-radius: 999px; padding: 8px 14px; min-height: 36px; cursor: pointer; }
+#findings-calendar .cal-toggle:hover { border-color: var(--gold); }
+#findings-calendar .cal-toggle:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; }
 #findings-calendar .cal-label { color: var(--ash); font-size: 0.92rem; margin: var(--s2) 0 var(--s1); }
 #findings-calendar .cal-list { list-style: none; margin: 0; padding: 0; }
-#findings-calendar .cal-item { display: grid; grid-template-columns: 7.2rem 1fr; gap: 2px 12px; padding: 9px 0; border-bottom: 1px solid var(--rule);
-  font-size: 0.92rem; color: var(--bone-soft); overflow-wrap: anywhere; }
+/* One window a line: a "+" opens the figures behind its verdict; windows not yet begun carry their one line
+   of dates open. */
+#findings-calendar .cal-item { padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 0.92rem; color: var(--bone-soft); overflow-wrap: anywhere; }
+#findings-calendar .cal-row { display: grid; grid-template-columns: 7.2rem 1fr; gap: 2px 12px; flex: 1 1 auto; min-width: 0; }
+#findings-calendar .cal-row > .cal-why { grid-column: 2; }
+#findings-calendar summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; padding: 2px 0; }
+#findings-calendar summary::-webkit-details-marker { display: none; }
+#findings-calendar summary::before { content: "+"; flex: 0 0 0.8rem; color: var(--gold); text-align: center; }
+#findings-calendar details[open] > summary::before { content: "\2212"; }
+#findings-calendar summary:hover .cal-name { color: var(--gold); }
+#findings-calendar summary:focus-visible { outline: 1px solid var(--gold); outline-offset: 3px; }
+#findings-calendar details > .cal-why { display: block; margin: 6px 0 4px calc(0.8rem + 8px + 7.2rem + 12px); }
+#findings-calendar .cal-muted:not(.cal-open) .cal-row { margin-left: calc(0.8rem + 8px); }
 #findings-calendar .cal-date { color: var(--gold); font-variant-numeric: tabular-nums; }
 #findings-calendar .cal-name { color: var(--bone); }
-#findings-calendar .cal-verdict { color: var(--gold); font-size: 0.8rem; letter-spacing: 0.06em; margin-left: 6px; }
-#findings-calendar .cal-why { grid-column: 2; color: var(--ash); font-size: 0.84rem; }
+#findings-calendar .cal-verdict { color: var(--gold); font-size: 0.8rem; letter-spacing: 0.06em; margin-left: 6px; white-space: nowrap; }
+#findings-calendar .cal-muted .cal-verdict { color: var(--ash); }
+#findings-calendar .cal-shares { display: inline-block; color: var(--ash); font-size: 0.78rem; margin-left: 2px; }
+#findings-calendar .cal-why { color: var(--ash); font-size: 0.84rem; }
 #findings-calendar .cal-why a { color: var(--gold); }
 #findings-calendar .cal-why a:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; }
 #findings-calendar .cal-muted .cal-name { color: var(--bone-soft); }
 #findings-calendar .cal-muted .cal-date { color: var(--ash); }
 #findings-calendar .cal-more, #findings-calendar .cal-foot { color: var(--ash); font-size: 0.82rem; margin: var(--s1) 0 0; max-width: 70ch; }
 @media (max-width: 560px) {
-  #findings-calendar .cal-item { grid-template-columns: 1fr; }
-  #findings-calendar .cal-why { grid-column: 1; }
+  #findings-calendar .cal-row { grid-template-columns: 1fr; }
+  #findings-calendar .cal-row > .cal-why { grid-column: 1; }
+  #findings-calendar details > .cal-why { margin-left: calc(0.8rem + 8px); }
+  #findings-calendar summary { padding: 4px 0; min-height: 44px; box-sizing: border-box; }
 }
 /* ==== END calendar ==== */
 

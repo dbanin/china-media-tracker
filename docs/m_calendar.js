@@ -129,11 +129,14 @@
     if (mt) lines.push(mt);
     var ex = excludedText(w);
     if (ex) lines.push(ex);
-    var url = safeUrl(w.source_url);
-    return '<li class="cal-item' + (v ? "" : " cal-muted") + '">' +
+    /* One line a reader can scan (date, event, verdict, and whether it shares days with others); the figures
+       behind the verdict open beneath it. */
+    var tag = v || (w.state === "in_progress" ? "not tested yet" : "not tested");
+    var shares = ov.length ? ' <span class="cal-shares">shares days with ' + ov.length + (ov.length === 1 ? " other window" : " other windows") + '</span>' : '';
+    return '<li class="cal-item cal-open' + (v ? "" : " cal-muted") + '"><details><summary><span class="cal-row">' +
       '<span class="cal-date">' + esc(span(w.start, w.end)) + '</span>' +
-      '<span class="cal-name">' + esc(w.name) + (v ? ' <span class="cal-verdict">' + esc(v) + '</span>' : '') + '</span>' +
-      '<span class="cal-why">' + esc(lines.join(" ")) + sourceLink(w) + '</span></li>';
+      '<span class="cal-name">' + esc(w.name) + ' <span class="cal-verdict">' + esc(tag) + '</span>' + shares + '</span></span></summary>' +
+      '<span class="cal-why">' + esc(lines.join(" ")) + sourceLink(w) + '</span></details></li>';
   }
   function sourceLink(w) {
     var url = safeUrl(w.source_url);
@@ -141,10 +144,10 @@
   }
   function upcomingHtml(w) {
     var later = w.kind === "added_later" ? " Added or changed on " + shortDate(w.added_on) + ", after the pre-registration." : "";
-    return '<li class="cal-item cal-muted"><span class="cal-date">' + esc(span(w.start, w.end)) + '</span>' +
+    return '<li class="cal-item cal-muted"><span class="cal-row"><span class="cal-date">' + esc(span(w.start, w.end)) + '</span>' +
       '<span class="cal-name">' + esc(w.name) + '</span><span class="cal-why">' +
       esc("Window " + span(w.window_start, w.window_end) + ", " + (w.status === "expected" ? "dates expected, not yet announced" : w.status === "announced" ? "dates announced" : "date fixed") + "." + later) +
-      sourceLink(w) + '</span></li>';
+      sourceLink(w) + '</span></span></li>';
   }
   /* How many ended windows were tested and called raised, beside how many would be by chance alone. */
   function chanceText(data) {
@@ -178,6 +181,12 @@
       ' days before a date to ' + esc(data.lag_days) + ' after. It is set against normal days outside every window (same weekdays) and, while those are few, against every other usable day, other events\' windows included. The list was compiled and committed as the pre-registration on ' +
       esc(shortDate(data.compiled_on)) + '. ' + esc(data.normal_days) + ' normal days so far; ' +
       esc(Math.round((data.calendar_days_in_windows || 0) * 100)) + ' percent of the calendar\'s days fall in some window.</p>';
+    /* the result and what it cannot say come first; the windows that make it up follow */
+    var ch = chanceText(data);
+    if (ch) html += '<p class="cal-result">' + esc(ch) + '</p>';
+    html += '<p class="cal-foot">' + esc(CAVEAT) + '</p>';
+    if (L.retro.length + L.forward.length + L.later.filter(function (w) { return w.state !== "upcoming"; }).length)
+      html += '<p class="cal-tools"><span>Select a window to see its figures.</span> <button type="button" class="cal-toggle" aria-expanded="false">Open every window</button></p>';
     html += '<p class="cal-label">Windows beginning on or before ' + esc(shortDate(data.compiled_on)) + ': retrospective</p>';
     html += L.retro.length || L.retroUpcoming.length ? '<ul class="cal-list">' + L.retro.map(windowHtml).join("") + L.retroUpcoming.map(upcomingHtml).join("") + '</ul>' : '<p class="cal-more">None yet.</p>';
     html += '<p class="cal-label">Windows beginning from ' + esc(shortDate(nextDay(data.compiled_on))) + ': fixed in advance</p>';
@@ -187,10 +196,22 @@
     if (L.later.length) html += '<p class="cal-label">Added or changed after the pre-registration</p><ul class="cal-list">' +
       L.later.map(function (w) { return w.state === "upcoming" ? upcomingHtml(w) : windowHtml(w); }).join("") + '</ul>';
     if (L.undated.length) html += '<p class="cal-more">Expected, not yet dated: ' + esc(L.undated.map(function (u) { return u.name + (u.expected_period ? " (" + u.expected_period + ")" : ""); }).join("; ")) + '.</p>';
-    var ch = chanceText(data);
-    if (ch) html += '<p class="cal-more">' + esc(ch) + '</p>';
-    html += '<p class="cal-foot">' + esc(CAVEAT) + '</p>';
     slot.innerHTML = html + '</div>';
+    bindToggle(slot);
+  }
+
+  /* Open or close every window's figures at once, for a reader who wants them all; bound once per slot. */
+  function bindToggle(slot) {
+    if (typeof slot.addEventListener !== "function" || slot.calToggleBound) return;
+    slot.calToggleBound = true;
+    slot.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest(".cal-toggle") : null;
+      if (!b) return;
+      var open = b.getAttribute("aria-expanded") !== "true";
+      Array.prototype.forEach.call(slot.querySelectorAll(".cal-open > details"), function (d) { d.open = open; });
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+      b.textContent = open ? "Close every window" : "Open every window";
+    });
   }
 
   function findingsExtra() { return ""; }
