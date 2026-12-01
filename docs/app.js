@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "99";
+  var ASSET_VERSION = "100";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -829,12 +829,7 @@
     var at = findingsForMode(f);
     var html = '<div class="fb-kicker">What we found</div><p>' + sentences.map(esc).join(" ") +
       (routeSentence ? " " + esc(routeSentence) : "") + '</p>' +
-      '<p class="fb-meta">Pilot data since ' + esc(f.since ? allTimeSpan(f) : "n/a") + '. ' + intComma(at.state_origin) + ' state origin' +
-      (at.unchecked !== null && at.unchecked !== undefined ? ', ' + intComma(at.unchecked) + ' unchecked state sourcing' + (relayFor(null).provisional ? ' (provisional)' : '') : '') +
-      ' and ' + intComma(at.independent) + ' independent journalism articles, out of ' + intComma(at.china_total) + ' China-related articles counted so far' +
-      (wiresOnly() ? ', on the worldwide wires alone' : countryOnly() ? ', in the country outlets alone' : '') + '.</p>';
-    var itLine = findingsItemsLine(allTimeItems(f), at);
-    if (itLine) html += '<p class="fb-meta" id="fb-items">' + esc(itLine) + '</p>';
+      '<p class="fb-meta">Pilot data from ' + esc(f.since ? allTimeSpan(f) : "the start of data collection") + '.</p>';
     var udLine = undeterminedFindingsLine(f, at);
     if (udLine) html += '<p class="fb-meta" id="fb-undetermined">' + esc(udLine) + '</p>';
     var sepLine = separateIssuersLine(f);
@@ -873,7 +868,7 @@
       n30 = Object.keys(agg.countries).reduce(function (t, iso) { return t + ((agg.countries[iso] && agg.countries[iso].U) || 0); }, 0);
     }
     var tail = n30 !== null ? " (" + intComma(n30) + " in the 30 complete days ending " + lastDay + ")" : "";
-    return "A further " + intComma(n) + " placements" + tail + " are undetermined: the model called them state origin, but who wrote or commissioned them could not be settled, with no credit line, stamp, byline or copy match behind them, or a sponsored disclosure the rules did not find on the article. As in the original study, they are excluded from every count here, China coverage included.";
+    return "A further " + intComma(n) + " placements" + tail + " are undetermined: the model called them state origin with no credit line, stamp, byline or copy match behind the call, or on a sponsored disclosure only the model found, so who wrote or commissioned them could not be settled. As in the original study, they are excluded from every count here, China coverage included.";
   }
 
   /* The line of What we found on releases of state-owned and SAR government issuers (findings.separate_issuers,
@@ -884,7 +879,7 @@
     if (!sep || typeof sep !== "object" || !sep.S || !sep.H) return "";
     var s = Number(sep.S.all_time) || 0, h = Number(sep.H.all_time) || 0;
     if (!s && !h) return "";
-    return "Held apart from these counts: " + intComma(s) + (s === 1 ? " placement" : " placements") + " of releases issued by Chinese state-owned enterprises or state-run institutions, and " + intComma(h) + " of releases issued by Hong Kong or Macao SAR government bodies. They are not counted as state origin or as China coverage (the owner's decision of " + (sep.decided_on || "2026-11-24") + "). All time, both distributions.";
+    return "Held apart by the owner's decision of " + (sep.decided_on || "2026-11-24") + ", counted neither as state origin nor as China coverage: " + intComma(s) + (s === 1 ? " placement" : " placements") + " of releases from Chinese state-owned enterprises or state-run institutions and " + intComma(h) + " from Hong Kong or Macao SAR government bodies. All time, both distributions.";
   }
 
   /* The ten countries with the most state origin placements in the 30 complete days ending lastCompleteDay,
@@ -1039,17 +1034,6 @@
     return '<p class="panel-note">State origin is counted once per outlet that ran it: ' + esc(a.replace(" Counted once per outlet that ran it: ", "").replace(/\.$/, "")) +
       (b ? '. Unchecked state sourcing: ' + esc(b) : '.') + '</p>';
   }
-  /* The findings box's line on the unit counted: the same all time counts as placements and as distinct
-     underlying items, under the Distribution toggle, state origin with its paid release part and unchecked
-     state sourcing while it may be shown; "" when the items block counts other placements (itemsNote). */
-  function findingsItemsLine(it, at) {
-    var a = itemsNote(it, "state_origin", at.state_origin, true);
-    if (!a) return "";
-    var b = at.unchecked !== null && at.unchecked !== undefined ? itemsNote(it, "unchecked", at.unchecked, false) : "";
-    var strip = function (x) { return x.replace(" Counted once per outlet that ran it: ", "").replace(/\.$/, ""); };
-    return "Counted once per outlet that ran it, state origin is " + strip(a) + (b ? "; unchecked state sourcing is " + strip(b) : "") +
-      (wiresOnly() ? ", on the worldwide wires alone." : countryOnly() ? ", in the country outlets alone." : ".");
-  }
   /* The paid release routes the export names (meta.underlying_items.rule), for the item figures of compute.js. */
   function syncItemRule() {
     var ui = state.meta && state.meta.underlying_items;
@@ -1063,7 +1047,7 @@
     var fi = f && f.items && f.items.all_time;
     return (fi && fi[mode]) || null;
   }
-  /* "since <first day> through <last complete day>", the span every all time card and the summary count. */
+  /* "<first day> through <last complete day>", the span every all time card and the summary count. */
   function allTimeSpan(f) {
     var through = allTimeFindings(f).through;
     return ((f && f.since) || "the start") + (through ? " through " + through : "");
@@ -1122,7 +1106,7 @@
     var outs = (state.outlets || []).filter(function (o) { return o.active && o.tier !== "distribution_wire"; });
     var share = at.state_share_of_china === null || at.state_share_of_china === undefined ? "n/a" : (at.state_share_of_china * 100).toFixed(1) + "%";
     var wldA = at.wires_all_time || 0;
-    var since = allTimeSpan(f);
+    var since = "from " + allTimeSpan(f);
     /* Articles awaiting the model over the same days, under the toggle: the map's All China coverage counts them. */
     var atAll = allTimeFindings(f).at;
     var pendingAll = typeof atAll.pending !== "number" ? 0 : wiresOnly() ? atAll.pending_wires : countryOnly() ? atAll.pending - atAll.pending_wires : atAll.pending;
@@ -1131,10 +1115,10 @@
     /* The words a toggled card adds so the reader knows which part of the dataset it counts. */
     var modeTail = wiresOnly() ? ", on the worldwide wires alone" : countryOnly() ? ", in the country outlets alone" : "";
     var firstCard = wiresOnly()
-      ? {label: "State-origin releases on the wires", value: intComma(at.state_origin), note: "Text written or commissioned by the Chinese state and pushed through the worldwide distribution wires, since " + since + "."}
+      ? {label: "State-origin releases on the wires", value: intComma(at.state_origin), note: "Text written or commissioned by the Chinese state and pushed through the worldwide distribution wires, " + since + "."}
       : countryOnly()
-      ? {label: "State-origin articles", value: intComma(at.state_origin), note: "Text written or commissioned by the Chinese state and run without substantive change by the country outlets, since " + since + (wldA > 0 ? "; " + intComma(wldA) + " more arrived through the worldwide wires" : "") + "."}
-      : {label: "State-origin articles", value: intComma(at.state_origin), note: "Text written or commissioned by the Chinese state and run without substantive change, since " + since + (wldA > 0 ? ", including " + intComma(wldA) + " through worldwide distribution wires" : "") + "."};
+      ? {label: "State-origin articles", value: intComma(at.state_origin), note: "Text written or commissioned by the Chinese state and run without substantive change by the country outlets, " + since + (wldA > 0 ? "; " + intComma(wldA) + " more came through the worldwide wires" : "") + "."}
+      : {label: "State-origin articles", value: intComma(at.state_origin), note: "Text written or commissioned by the Chinese state and run without substantive change, " + since + (wldA > 0 ? ", " + intComma(wldA) + " of them on the worldwide distribution wires" : "") + "."};
     /* Every headline count is stated twice: as placements, one for each outlet that ran the text, and as the
        distinct underlying items behind them, with the paid release route's part of state origin apart. */
     var itAll = allTimeItems(f);
@@ -1157,7 +1141,7 @@
     var topCard = wiresOnly()
       ? (wires30 !== null && wires30 !== undefined ? {label: "Worldwide wires, last 30 days", value: intComma(wires30), note: "State-origin releases on the wires. They are not tied to any one country, so no country is ranked in this mode."} : null)
       : tc ? {label: "Top country, last 30 days", value: esc(countryName(tc.iso)) + (tc.share_of_world ? " <em>" + Math.round(tc.share_of_world * 100) + "%</em>" : ""),
-              note: intComma(tc.state_origin) + " placements" + (typeof tc.underlying === "number" ? " (" + plural(tc.underlying, "underlying item") + ")" : "") + (tc.window_end ? " in the 30 complete days ending " + tc.window_end : "") + esc(C.findingsCarrierClause(tc.top_outlet, tc.state_origin)) + (typeof tc.world_total === "number" && tc.world_total > 0 && tc.share_of_world ? "; " + Math.round(tc.share_of_world * 100) + " percent of the " + intComma(tc.world_total) + " placements " + (countryOnly() ? "in the country outlets" : "in the monitored outlets and on the worldwide wires") + " in those days" : countryOnly() ? ", share of the country outlets' total" : "") + ".", html: true} : null;
+              note: intComma(tc.state_origin) + " placements" + (typeof tc.underlying === "number" ? " (" + plural(tc.underlying, "underlying item") + ")" : "") + (tc.window_end ? " in the 30 complete days ending " + tc.window_end : "") + C.findingsCarrierClause(tc.top_outlet, tc.state_origin) + (typeof tc.world_total === "number" && tc.world_total > 0 && tc.share_of_world ? "; " + Math.round(tc.share_of_world * 100) + " percent of the " + intComma(tc.world_total) + " placements " + (countryOnly() ? "in the country outlets" : "in the monitored outlets and on the worldwide wires") + " in those days" : countryOnly() ? ", share of the country outlets' total" : "") + ".", html: true} : null;
     /* Unchecked state sourcing is shown only when the relay helpers say it may be: withheld after a failed
        study, not yet measured before the model has run, marked when provisional. Its note always says who
        made the judgement and what checked it. */
@@ -1172,34 +1156,34 @@
       uncheckedCard = {label: "Unchecked state sourcing", value: "withheld", note: "Local reporting that repeats an official Chinese factual claim without an independent check. Withheld: " + (stabilityUnstable() && !(m.relay_human_study && m.relay_human_study.state === "failed") ? "the model\u2019s stability check fell below " + (m.kappa_warning_threshold || 0.7) : humanStudyShort()) + ".", small: true};
     } else {
       uncheckedCard = {label: "Unchecked state sourcing", value: has(at.unchecked) ? intComma(at.unchecked) : "n/a",
-        note: "Local reporting that repeats an official Chinese factual claim without an independent check, since " + since + modeTail + ". " +
+        note: "Local reporting that repeats an official Chinese factual claim without an independent check, " + since + modeTail + ". " +
               (relay.provisional ? "Provisional: judged by the model, not yet checked against hand coding." : checkedBy) +
               itemsNote(itAll, "unchecked", at.unchecked, false)};
     }
     var cards = [
       /* Row 1, the screening: how much was read, how much concerned China, how much of that the state placed. */
       has(m.articles_discovered) ? {label: "Articles screened, running total", value: intComma(m.articles_discovered),
-        note: "Every item the tracker saw in the monitored feeds and wires since " + (f.since || "the start") + ", each checked against the China keyword list, up to " + exportAt + ", the day the export ran included." +
+        note: "Every item the tracker saw in the monitored feeds and wires since " + (f.since || "the start") + ", each checked against the China keyword list, to " + exportAt + ", that partial day included." +
               (C.rediscoveryNote(m) ? " " + C.rediscoveryNote(m) : "")} : null,
       has(at.china_total) ? {label: "China-related articles", value: intComma(at.china_total),
-        note: "Articles that substantively concern China after the full text was read, since " + since + modeTail + "." +
+        note: "Read in full and found to substantively concern China, " + since + modeTail + "." +
               (pendingAll > 0 ? " The map's All China coverage also counts the " + intComma(pendingAll) + " still awaiting the model." : "")} : null,
       firstCard,
       {label: "Share of China coverage", value: share, note: (has(at.state_origin) && has(at.china_total)
         ? intComma(at.state_origin) + (wiresOnly() ? " state origin releases of the " + intComma(at.china_total) + " China-related releases the wires carried"
           : " state origin articles of the " + intComma(at.china_total) + " China-related articles the " + (countryOnly() ? "country outlets" : "monitored outlets") + " published")
-        : (wiresOnly() ? "Of every China-related release the wires carried" : "Of every China-related article the " + (countryOnly() ? "country outlets" : "monitored outlets") + " published")) + ", since " + since + ".", accent: true},
+        : (wiresOnly() ? "Of every China-related release the wires carried" : "Of every China-related article the " + (countryOnly() ? "country outlets" : "monitored outlets") + " published")) + ", " + since + ".", accent: true},
       /* Row 2, the judgements. */
       has(m.articles_classified) ? {label: "Articles classified", value: intComma(m.articles_classified),
-        note: "China-relevant items from the feeds and wires whose full text was read and labelled by the rules or the model, including those found not to concern China. A running total up to " + exportAt + "."} : null,
+        note: "China-relevant items from the feeds and wires read in full and labelled by the rules or the model, including those found not to concern China. Running total to " + exportAt + "."} : null,
       has(origin30) ? {label: "State origin, last 30 days", value: intComma(origin30),
-        note: (aggMode ? "Placed by the Chinese state, in the 30 complete days ending " + lastDay
-              : last30 && last30.window_end ? "Placed by the Chinese state, in the 30 complete days ending " + last30.window_end : "Placed by the Chinese state, in the 30 days to the last export") +
-              (wiresOnly() ? ", on the worldwide wires alone." : countryOnly() ? ", in the country outlets alone." : ", in the monitored outlets and on the worldwide wires.") +
+        note: (aggMode ? "Placed by the Chinese state in the 30 complete days ending " + lastDay
+              : last30 && last30.window_end ? "Placed by the Chinese state in the 30 complete days ending " + last30.window_end : "Placed by the Chinese state in the 30 days to the last export") +
+              (wiresOnly() ? ", on the worldwide wires alone." : countryOnly() ? ", in the country outlets alone." : ", monitored outlets and worldwide wires together.") +
               itemsNote(C.itemsInWindow(aggMode, state.distribution, true) || (f.items && f.items.last_30d && f.items.last_30d[state.distribution || "both"]), "state_origin", origin30, true)} : null,
       uncheckedCard,
       has(at.independent) ? {label: "Independent journalism", value: intComma(at.independent),
-        note: "China coverage that is neither state origin nor unchecked state sourcing: the outlets' own reporting, wire agency copy such as Reuters or AP, and quotes from Chinese officials that are confirmed, given context or challenged, since " + since + modeTail + "."} : null,
+        note: "China coverage that is neither state origin nor unchecked state sourcing: the outlets' own reporting, wire agency copy such as Reuters or AP, and quotes from Chinese officials that are confirmed, given context or challenged, " + since + modeTail + "."} : null,
       /* Row 3, the reach. */
       topCard,
       {label: "Outlets monitored", value: intComma(outs.length), note: "Read every day. Newsrooms only; the wires are not counted here."},
@@ -3780,7 +3764,7 @@
     helpers: {searchEntry: searchEntry, parseViewQuery: parseViewQuery, viewQuery: viewQuery, mergeQuery: mergeQuery, rankCountryMatches: rankCountryMatches, staleLines: staleLines, quietLines: quietLines, viewFields: viewFields,
               monthKeys: monthKeys, valueText: valueText, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
-              pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote, findingsItemsLine: findingsItemsLine}};
+              pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote}};
   document.addEventListener("tracker:select", function (ev) {
     var d = (ev && ev.detail) || {};
     openView(d);
