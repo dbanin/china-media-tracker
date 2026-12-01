@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "105";
+  var ASSET_VERSION = "106";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -1522,9 +1522,13 @@
       var sum = document.createElement("summary");
       sum.textContent = item.question;
       det.appendChild(sum);
-      var p = document.createElement("p");
-      p.textContent = item.answer;
-      det.appendChild(p);
+      /* A long answer is split at blank lines into short paragraphs, as Start here is. */
+      String(item.answer || "").split(/\n{2,}/).forEach(function (para) {
+        if (!para.trim()) return;
+        var p = document.createElement("p");
+        p.textContent = para.trim();
+        det.appendChild(p);
+      });
       var srcs = item.sources || [];
       if (srcs.length) {
         var ul = document.createElement("ul");

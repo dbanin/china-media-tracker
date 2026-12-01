@@ -257,3 +257,39 @@ def test_readme_says_the_relay_was_stopped_and_its_key_is_never_added():
     assert "So the relay was stopped on 2026-10-22: its 123 outlets are inactive" in readme
     assert "the `RELAY_BUNDLE_KEY` secret is never to be added" in readme
     assert "the Cook Islands and Kiribati with no active outlet" in readme
+
+
+def test_faq_answers_are_tight_but_keep_every_disclosure():
+    """Site QA 2026-11-30: the FAQ answers lead with the answer and the long ones are split into short
+    paragraphs (app.js renderFaq splits at blank lines), with every fact and caveat they carried kept."""
+    reliable = _faq("How reliable is the unchecked state sourcing count?")
+    assert reliable.count("\n\n") >= 2, "the long answer reads as short paragraphs"
+    for part in ("provisional until people check it", "marked so wherever it appears", "makes each call once",
+                 "author's written codebook", "owner and two research assistants", "blind to the model's label",
+                 "about 200 articles in each language with at least 300 model-labelled articles",
+                 "unchecked state sourcing is well represented",
+                 "versus independent journalism is at least 0.7, with the coders",
+                 "at least 10 articles in unchecked state sourcing, overall and in each language with enough items",
+                 "withheld, not merely flagged", "stable, not that it is correct", "never makes counts publishable",
+                 "kept as history", "neither supporting nor withholding any count", "probably runs higher",
+                 "1 December 2026"):
+        assert part in reliable, part
+    usa = _faq("Why is the United States zero?")
+    for part in ("PR Newswire and GlobeNewswire", "Worldwide distribution", "drawn nowhere on the map",
+                 "never added to the United States or any other country's count", "part of the world total"):
+        assert part in usa, part
+    quotes = _faq("Does every story that quotes Beijing count as unchecked state sourcing?")
+    for part in ("8.7 percent", "resolute measures", "12 October 2026", "up to half of each day's model calls",
+                 "its old one stands", "grey ticks"):
+        assert part in quotes, part
+    taiwan = _faq("Why is Taiwan zero?")
+    assert taiwan.startswith("Taiwan's zero describes a handful of English-language outlets, not its press as a whole")
+    assert "machine translation would miss the distinctions the coding turns on" in taiwan
+    assert "ANSA" in _faq("Why is Italy so high?") and "2019 to 2022" in _faq("Why is Italy so high?")
+    assert "2026-09-03" in _faq("How new is the data?") and "early read" in _faq("How new is the data?")
+    assert "not a guarantee" in _faq("How often is it updated?")
+    assert "with a caution" in _faq('Why are so many outlets "not assessed" for political leaning?')
+    for f in CONTENT["faq"]:
+        assert "—" not in f["answer"] and "–" not in f["answer"], f["question"]
+    render = APP[APP.index("function renderFaq"):APP.index("function renderFaq") + 1500]
+    assert "split(/\\n{2,}/)" in render, "renderFaq turns blank lines into paragraphs"
