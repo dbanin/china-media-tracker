@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "107";
+  var ASSET_VERSION = "108";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -3242,22 +3242,39 @@
     ((state.meta && state.meta.themes) || []).forEach(function (c) { out[c.id] = c.label; });
     return out;
   }
+  /* One day of the theme curve: the selected country's count, or else the sum over the countries the
+     Distribution toggle keeps (a selected country is always kept: opening one the toggle hides switches
+     it back to Both). countries is a daily entry's per country counts; mi the measure slot. Pure. */
+  function themeDayTotal(countries, selected, distribution, mi) {
+    countries = countries || {};
+    if (selected) return countries[selected] ? denominator(countries[selected], mi) : 0;
+    return C.distributionIsos(countries, distribution).reduce(function (t, c) { return t + denominator(countries[c], mi); }, 0);
+  }
+  /* Whose articles the theme curve counts, as the hint words it: the selected country's name, or the
+     outlets the Distribution toggle keeps. Pure. */
+  function themeCurveSubject(selectedName, distribution) {
+    if (selectedName) return "in " + selectedName;
+    return distribution === "wires" ? "on the worldwide wires alone" : distribution === "country" ? "in the country outlets of all monitored countries" : "in all monitored countries";
+  }
   function renderThemeSpark() {
     var s = d3.select("#th-spark");
     if (s.empty()) return;
     s.selectAll("*").remove();
     var w = 1000, h = 40, mi = measureIndex(), noun = measureNoun();
     s.attr("viewBox", "0 0 " + w + " " + h);
+    /* The curve follows the Distribution toggle, as the counter's totals beside it do: it used to sum every
+       country and both distributions, so under Country outlets or Worldwide wires it drew a curve the
+       figures under it did not add up to. */
     var pts = tlDays.map(function (d, i) {
       var e = C.dayEntry(state.months, d), v = 0;
       /* An unloaded month: the world total comes from global_series.json, one country is left undrawn. */
-      if (!e && !state.months[d.slice(0, 7)] && !relayHidden()) v = state.selected ? null : seriesTotal(d, mi, "both");
-      else if (e && !relayHidden()) Object.keys(e.countries || {}).forEach(function (c) { if (!state.selected || state.selected === c) v += denominator(e.countries[c], mi); });
+      if (!e && !state.months[d.slice(0, 7)] && !relayHidden()) v = state.selected ? null : seriesTotal(d, mi, state.distribution);
+      else if (e && !relayHidden()) v = themeDayTotal(e.countries, state.selected, state.distribution, mi);
       return {i: i, v: v};
     });
-    var who = state.selected ? (state.names[state.selected] || state.selected) : "all monitored countries";
+    var who = themeCurveSubject(state.selected ? (state.names[state.selected] || state.selected) : "", state.distribution);
     var marks = C.themesChangeMarks(tlDays, state.meta && state.meta.themes_changes);
-    el("th-hint").textContent = "Moves only the theme counter; the map keeps its own day and window. The curve is the daily number of " + noun + " in " + who + "." +
+    el("th-hint").textContent = "Moves only the theme counter; the map keeps its own day and window. The curve is the daily number of " + noun + " " + who + "." +
       (marks.length ? " Green dash-dot lines are themes version changes, the days the theme terms or the part of each article read for them changed; hover one for what changed. Every change re-tags every stored article, newest first over one or more exports, so once it is complete the counts on every day follow the current version; figures taken before a change were made under the earlier one." : "") +
       (C.themesRetagNote(state.meta && state.meta.themes_progress, themeLabels()) ? " The latest version is still being applied; the note at the top of this section says how far." : "");
     if (!pts.length) return;
@@ -3829,7 +3846,8 @@
     helpers: {searchEntry: searchEntry, parseViewQuery: parseViewQuery, viewQuery: viewQuery, mergeQuery: mergeQuery, linkedCountry: linkedCountry, linkedMode: linkedMode, rankCountryMatches: rankCountryMatches, staleLines: staleLines, quietLines: quietLines, viewFields: viewFields,
               monthKeys: monthKeys, valueText: valueText, offScale: offScale, orderBarRows: orderBarRows, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
-              pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, wideTableState: wideTableState, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote}};
+              pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, wideTableState: wideTableState, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote,
+              themeDayTotal: themeDayTotal, themeCurveSubject: themeCurveSubject}};
   document.addEventListener("tracker:select", function (ev) {
     var d = (ev && ev.detail) || {};
     openView(d);

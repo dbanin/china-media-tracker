@@ -183,5 +183,19 @@
   assert(H.mergeQuery("?v=98&country=ITA&window=7", vk, "country=AUS") === "v=98&country=AUS", "the view is replaced, v kept: " + H.mergeQuery("?v=98&country=ITA&window=7", vk, "country=AUS"));
   assert(H.mergeQuery("?v=98&s=20&country=ITA&window=7", ["v", "s"], "v=99") === "country=ITA&window=7&v=99", "the self heal keeps the view");
   assert(H.mergeQuery("", vk, "") === "" && H.mergeQuery("?v=98", vk, "") === "v=98", "nothing to add");
+  /* The theme curve follows the Distribution toggle, as the theme counter's totals do (site QA 2026-11-30):
+     it used to sum every country and the worldwide wires whatever the toggle showed. Slots: 0 all China
+     coverage, 2 state origin, 3 unchecked state sourcing. */
+  var cnt = function (a, b, c, p) { return {A: a, B: b, C: c, pending: p}; };
+  var dayC = {ITA: cnt(3, 1, 10, 2), FRA: cnt(1, 0, 4, 0), WLD: cnt(5, 0, 0, 0)};
+  assert(H.themeDayTotal(dayC, "", "both", 2) === 9, "both: every country and the wires: " + H.themeDayTotal(dayC, "", "both", 2));
+  assert(H.themeDayTotal(dayC, "", "country", 2) === 4, "country outlets: the wires left out: " + H.themeDayTotal(dayC, "", "country", 2));
+  assert(H.themeDayTotal(dayC, "", "wires", 2) === 5, "worldwide wires: the wires alone: " + H.themeDayTotal(dayC, "", "wires", 2));
+  assert(H.themeDayTotal(dayC, "", "country", 0) === 21 && H.themeDayTotal(dayC, "", "both", 3) === 1, "all China coverage and unchecked sourcing slots");
+  assert(H.themeDayTotal(dayC, "ITA", "country", 2) === 3 && H.themeDayTotal(dayC, "DEU", "both", 2) === 0 && H.themeDayTotal(null, "", "both", 2) === 0,
+    "one country: its own count; a country or day with nothing: zero");
+  assert(H.themeCurveSubject("Italy", "wires") === "in Italy", "a selected country names itself");
+  assert(H.themeCurveSubject("", "both") === "in all monitored countries" && H.themeCurveSubject("", "wires") === "on the worldwide wires alone" &&
+         H.themeCurveSubject("", "country") === "in the country outlets of all monitored countries", "the hint says which outlets the curve sums");
   console.log("app smoke ok");
 })();
