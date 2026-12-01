@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "106";
+  var ASSET_VERSION = "107";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -1948,11 +1948,22 @@
       /* Article count and underlying-item count used to run together with only a CSS gap between
          them; spelled out as "290 articles, 211 underlying items" they cannot be misread as one number. */
       var itemsCount = itemsMeasure === "b" ? r.unverified_relay_underlying_items : r.state_origin_underlying_items;
+      var withItems = !off && showItems && r.value;
+      var countText = withItems ? num + (r.value === 1 ? ' article' : ' articles') : num;
+      var itemsText = withItems ? valueText(itemsCount, "count_a") + (itemsCount === 1 ? ' underlying item' : ' underlying items') : "";
+      /* The underlying items sit on their own line under the article count (style.css), so the comma that
+         joins them in the text, and in what a screen reader says, is kept but not drawn. */
       var numHtml = off ? '<span class="off-scale" title="' + esc(off.title) + '">' + esc(num) + '</span>'
-        : (showItems && r.value)
-        ? esc(num) + (r.value === 1 ? ' article' : ' articles') + '<span class="items" title="' + esc(agg && agg.underlyingSummed ? C.UNDERLYING_SUMMED : 'Underlying items: syndicated placements of one item, and one item placed on several days of the window, count once') + '">, ' + esc(valueText(itemsCount, "count_a")) + (itemsCount === 1 ? ' underlying item' : ' underlying items') + '</span>'
+        : withItems
+        ? esc(countText) + '<span class="items" title="' + esc(agg && agg.underlyingSummed ? C.UNDERLYING_SUMMED : 'Underlying items: syndicated placements of one item, and one item placed on several days of the window, count once') + '"><span class="sr-only">, </span>' + esc(itemsText) + '</span>'
         : esc(num);
-      return '<div class="bar-row" role="button" tabindex="0" aria-label="' + esc(r.name + ", " + num + (warns.length ? ", data warning" : "")) + '" data-iso="' + esc(r.iso) + '"><span>' + esc(r.name) + '</span><span><span class="bar ' + cls + '" style="width:' + (r.fill === "value" ? w : (r.fill === "nocoverage" ? 100 : 6)) + '%"></span></span>' +
+      /* Only a value is drawn as a length, on a track every row shares. A zero draws nothing (the figure says
+         0). Any other state (off the color scale, too few to compute, withheld) gets a small square in the
+         map key's own pattern, a key mark rather than a length, so it never reads as a bigger figure than a
+         country with one article. */
+      var mark = r.fill === "value" ? '<span class="bar" style="width:' + w + '%"></span>'
+        : r.fill === "zero" ? '' : '<span class="bar chip ' + cls + '"></span>';
+      return '<div class="bar-row" role="button" tabindex="0" aria-label="' + esc(r.name + ", " + countText + (itemsText ? ", " + itemsText : "") + (warns.length ? ", data warning" : "")) + '" data-iso="' + esc(r.iso) + '"><span class="bar-name">' + esc(r.name) + '</span><span class="bar-track">' + mark + '</span>' +
         '<span class="num">' + numHtml + '</span>' +
         '<span class="bar-warn"' + (warns.length ? ' title="' + esc(warns.join("; ")) + '">!' : '>') + '</span></div>';
     }).join("") || '<p class="muted">' + (wiresOnly() ? 'The data holds no worldwide distribution stratum yet; the next export adds it.' : 'No countries in the dataset.') + '</p>';

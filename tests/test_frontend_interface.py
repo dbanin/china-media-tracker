@@ -256,3 +256,25 @@ def test_methodology_has_contents_that_reach_every_part():
     assert re.search(r"\.method-toc \{[^}]*position: sticky;", css)
     narrow = css[css.index(".method-layout { grid-template-columns: minmax(0, 1fr); }") - 40:]
     assert "@media (max-width: 1100px)" in narrow[:60] and "position: static;" in narrow[:600]
+
+
+def test_ranked_list_draws_its_bars_and_keeps_figures_whole():
+    """The ranked list draws a bar for every value: the bar is a block on a track every row shares (as an inline
+    span its width and height were ignored and the column stood empty). Only a value is a length; a zero draws
+    nothing and any other state a key square, so neither reads as a bigger figure than one article. The article
+    count and its underlying items stack, each whole, and a screen reader hears both with their units. On a
+    phone the bar takes the full width under the name and the figure."""
+    app = _app()
+    bars = app[app.index("function renderBars("):app.index("/* ------------------------------------------------------ who publishes it")]
+    assert '<span class="bar-name">' in bars and '<span class="bar-track">' in bars
+    assert 'r.fill === "value" ? \'<span class="bar" style="width:\' + w + \'%"></span>\'' in bars
+    assert 'r.fill === "zero" ? \'\' : \'<span class="bar chip \' + cls + \'"></span>\'' in bars
+    assert "nocoverage\" ? 100" not in bars
+    assert '<span class="sr-only">, </span>' in bars
+    assert 'esc(r.name + ", " + countText + (itemsText ? ", " + itemsText : "") + (warns.length ? ", data warning" : ""))' in bars
+    css = (DOCS / "style.css").read_text(encoding="utf-8")
+    tail = css[css.index("/* Ranked list rows (renderBars in app.js)."):]
+    assert "#bars .bar-row .bar { display: block;" in tail
+    assert "#bars .bar-row .items { display: block;" in tail
+    assert ".sr-only { position: absolute; width: 1px; height: 1px;" in tail
+    assert re.search(r'@media \(max-width: 560px\) \{\s*#bars \.bar-row, #bars\.per1000 \.bar-row \{ grid-template-columns: minmax\(0, 1fr\) auto 1\.2rem; grid-template-areas: "name num warn" "bar bar \.";', tail)
