@@ -165,6 +165,20 @@
          pv.distribution === "country" && pv.mode === "reviewed" && !("foo" in pv), "view query read back: " + JSON.stringify(pv));
   assert(H.parseViewQuery("?route=route%3Awire_credit").route === "route:wire_credit", "an encoded route is decoded");
   assert(Object.keys(H.parseViewQuery("")).length === 0 && Object.keys(H.parseViewQuery("?%E0%A4%A=1")).length === 0, "nothing, or a broken escape, asks for nothing");
+  /* Every country link the page writes opens again (site QA 2026-11-30): an ISO code it knows, in any case, or
+     an outline that has no ISO code by its name, as a click on it writes it; a code or name it does not know is
+     ignored. Human-reviewed only is followed only once a review has been recorded, since before that its switch
+     is hidden and the map and the list would be blank. */
+  var knownIso = function (c) { return c === "ITA" || c === "XKX"; }, outlines = ["N. Cyprus", "Somaliland"];
+  assert(H.linkedCountry("ITA", knownIso, outlines) === "ITA" && H.linkedCountry("ita", knownIso, outlines) === "ITA", "an ISO code, any case");
+  assert(H.linkedCountry("ZZZ", knownIso, outlines) === null && H.linkedCountry("Italy", knownIso, outlines) === null && H.linkedCountry("", knownIso, outlines) === null, "an unknown code or a bare name opens nothing");
+  assert(H.linkedCountry("name:Somaliland", knownIso, outlines) === "name:Somaliland", "an outline without an ISO code, by its name");
+  assert(H.linkedCountry("name:n. cyprus", knownIso, outlines) === "name:N. Cyprus", "the outline's own spelling: " + H.linkedCountry("name:n. cyprus", knownIso, outlines));
+  assert(H.linkedCountry("name:Atlantis", knownIso, outlines) === null && H.linkedCountry("name:Somaliland", knownIso, null) === null, "a name no outline carries, or no map drawn, opens nothing");
+  var written = H.parseViewQuery("?" + H.viewQuery({country: "name:N. Cyprus"})).country;
+  assert(H.linkedCountry(written, knownIso, outlines) === "name:N. Cyprus", "the address written for an outline reads back: " + written);
+  assert(H.linkedMode("reviewed", true) === "reviewed" && H.linkedMode("all", true) === "all" && H.linkedMode("all", false) === "all", "a mode the page offers");
+  assert(H.linkedMode("reviewed", false) === null && H.linkedMode("bogus", true) === null && H.linkedMode(undefined, true) === null, "no review recorded, or no such mode: left as it is");
   var vk = ["country", "day", "window", "measure", "basis", "distribution", "route", "mode"];
   assert(H.mergeQuery("?v=98&country=ITA&window=7", vk, "country=AUS") === "v=98&country=AUS", "the view is replaced, v kept: " + H.mergeQuery("?v=98&country=ITA&window=7", vk, "country=AUS"));
   assert(H.mergeQuery("?v=98&s=20&country=ITA&window=7", ["v", "s"], "v=99") === "country=ITA&window=7&v=99", "the self heal keeps the view");

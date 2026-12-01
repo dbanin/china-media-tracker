@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "104";
+  var ASSET_VERSION = "105";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -825,7 +825,7 @@
     strip.hidden = !short.length;
     /* The human-reviewed switch is hidden until a review has actually been recorded; an empty
        reviewed mode would only blank the map. */
-    var reviewed = !!(m && m.articles_reviewed);
+    var reviewed = reviewsRecorded();
     el("mode-control").classList.toggle("hidden", !reviewed);
     el("review-coverage-control").classList.toggle("hidden", !reviewed);
     el("review-coverage").textContent = m ? pct(m.review_coverage) + " of classified articles" + (typeof m.articles_reviewed === "number" && typeof m.articles_classified === "number" ? " (" + intComma(m.articles_reviewed) + " of " + intComma(m.articles_classified) + ")" : "") : "n/a";
@@ -1609,6 +1609,10 @@
        what was not and point the reader at the list that does carry it. */
     state.mapped = {};
     features.forEach(function (f) { if (f.iso) state.mapped[f.iso] = true; });
+    /* The outlines with no ISO code at all (N. Cyprus, Somaliland): a click on one opens it by name, so a
+       link that names it (applyUrlView, linkedCountry) can open it again. */
+    state.outlineOnly = features.filter(function (f) { return !f.iso && f.properties && f.properties.name; })
+      .map(function (f) { return String(f.properties.name); });
     gCountries.selectAll("path").data(features).enter().append("path")
       .attr("class", "country").attr("d", path)
       .on("mousemove", function (ev, f) { showTip(ev, f); })
@@ -3612,6 +3616,28 @@
     });
     return kept.concat(add ? [add] : []).join("&");
   }
+  /* The country a link names, as the page writes it: an ISO code the page knows (known(iso) says so), or
+     "name:" and the name of a drawn outline that has no ISO code, which is how a click on N. Cyprus or
+     Somaliland is written into the address. Matched without regard to case; anything else is null. Pure. */
+  function linkedCountry(raw, known, outlineNames) {
+    var s = String(raw || "").trim(), m = /^name:(.+)$/i.exec(s);
+    if (m) {
+      var want = m[1].trim().toLowerCase();
+      var hit = (outlineNames || []).filter(function (n) { return String(n).toLowerCase() === want; })[0];
+      return hit ? "name:" + hit : null;
+    }
+    var iso = s.toUpperCase();
+    return /^[A-Z]{3}$/.test(iso) && known && known(iso) ? iso : null;
+  }
+  /* The Classifications switch is offered only once a review has been recorded (renderNotices). Before that,
+     Human-reviewed only would blank the map and the ranked list behind a switch the reader cannot see to
+     undo it, so a link asking for it opens every classification instead (linkedMode). */
+  function reviewsRecorded() { return !!(state.meta && state.meta.articles_reviewed); }
+  /* The Classifications mode a link asks for, or null to leave it as it is. Pure. */
+  function linkedMode(raw, reviewed) {
+    if (raw === "all") return "all";
+    return raw === "reviewed" && reviewed ? "reviewed" : null;
+  }
   var urlReady = false, urlTimer = null;
   function currentViewQuery() {
     return viewQuery({country: state.selected, day: state.endDate, lastDay: tlDays.length ? tlDays[tlDays.length - 1] : null, window: state.windowDays,
@@ -3641,15 +3667,16 @@
     var q = {};
     try { q = parseViewQuery(location.search); } catch (e) { q = {}; }
     var d = {}, any = false;
-    var iso = q.country ? String(q.country).toUpperCase() : "";
-    if (/^[A-Z]{3}$/.test(iso) && ((state.latest.countries || {})[iso] || state.names[iso])) d.iso = iso;
+    var iso = linkedCountry(q.country, function (c) { return !!((state.latest.countries || {})[c] || state.names[c]); }, state.outlineOnly);
+    if (iso) d.iso = iso;
     if (q.day && /^\d{4}-\d{2}-\d{2}$/.test(q.day)) d.day = q.day;
     var v = viewFields({measure: q.measure, window: q.window, distribution: q.distribution});
     if (v.measure) d.measure = v.measure;
     if (v.window !== null) d.window = v.window;
     if (v.distribution) d.distribution = v.distribution;
     if (q.basis && C.BASES.indexOf(q.basis) !== -1) { state.basis = q.basis; any = true; }
-    if (q.mode === "all" || q.mode === "reviewed") { state.mode = q.mode; syncMode(); any = true; }
+    var mode = linkedMode(q.mode, reviewsRecorded());
+    if (mode) { state.mode = mode; syncMode(); any = true; }
     var known = routeList().concat(arrivalList()).filter(function (r) { return r.kind + ":" + r.id === q.route; })[0];
     if (known && (!d.measure || d.measure === "a")) {
       state.route = {kind: known.kind, id: known.id}; state.measure = "a"; any = true;
@@ -3784,7 +3811,7 @@
   }
   window.TrackerApp = {selectCountry: selectCountry, setDay: openDay, open: openView,
     /* Pure helpers, for tests/app_smoke.js. */
-    helpers: {searchEntry: searchEntry, parseViewQuery: parseViewQuery, viewQuery: viewQuery, mergeQuery: mergeQuery, rankCountryMatches: rankCountryMatches, staleLines: staleLines, quietLines: quietLines, viewFields: viewFields,
+    helpers: {searchEntry: searchEntry, parseViewQuery: parseViewQuery, viewQuery: viewQuery, mergeQuery: mergeQuery, linkedCountry: linkedCountry, linkedMode: linkedMode, rankCountryMatches: rankCountryMatches, staleLines: staleLines, quietLines: quietLines, viewFields: viewFields,
               monthKeys: monthKeys, valueText: valueText, offScale: offScale, orderBarRows: orderBarRows, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
               pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, wideTableState: wideTableState, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote}};

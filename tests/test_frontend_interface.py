@@ -203,6 +203,11 @@ def test_address_bar_carries_the_view_and_section_links_land():
     apply = fn("applyUrlView")
     assert "urlReady = true;" in apply and apply.index("urlReady = true;") < apply.index("openView(d);")
     assert "C.BASES.indexOf(q.basis)" in apply and "routeList().concat(arrivalList())" in apply
+    # A country link opens what a click wrote, outlines without an ISO code included, and Human-reviewed only
+    # is followed only once a review is recorded (linkedCountry, linkedMode in tests/app_smoke.js).
+    assert "linkedCountry(q.country," in apply and "state.outlineOnly" in apply
+    assert "linkedMode(q.mode, reviewsRecorded())" in apply and 'q.mode === "reviewed"' not in apply
+    assert "state.outlineOnly = " in fn("setupMap") and "reviewsRecorded()" in fn("renderNotices")
     assert "!readerMoved" in apply
     assert '["applyUrlView", applyUrlView], ["landOnHash", landOnHash]' in app
     assert 'id="panel-link"' in fn("renderPanel") and "copyViewLink(l)" in fn("bindClose")
