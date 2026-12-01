@@ -122,6 +122,14 @@
   var nh = H.navHidden(["#map-card", "#copies-map", "#themes", "#nowhere", "javascript:alert(1)", "", "#method"], function (id) { return !!shownIds[id]; });
   assert(nh.join(",") === "false,true,false,true,true,true,false", "nav links follow their sections: " + nh);
   assert(H.navHidden(null, function () { return true; }).length === 0, "no links, nothing to do");
+  /* Methodology contents (site QA 2026-11-30): the part being read is the last one whose top has passed the reading
+     line; a part not shown (null) is skipped, and above the first part nothing is marked. */
+  assert(H.tocCurrent([120, 400, 900], 270) === 0, "first part");
+  assert(H.tocCurrent([-900, -300, 100], 270) === 2, "last part passed: " + H.tocCurrent([-900, -300, 100], 270));
+  assert(H.tocCurrent([-900, null, 600], 270) === 0, "a hidden part is skipped");
+  assert(H.tocCurrent([-900, -400, null], 270) === 1, "a hidden last part is never marked");
+  assert(H.tocCurrent([300, 900], 270) === -1 && H.tocCurrent([], 270) === -1 && H.tocCurrent(null, 270) === -1, "above the first part, nothing");
+  assert(H.tocCurrent([270], 270) === 0, "a part right on the line is current");
   /* Links to a view (site QA 2026-11-30): the address carries the map's view, defaults and the last complete
      day left out, and a link read back gives the same fields; other parameters and the deploy heal's v and s survive. */
   var vq = H.viewQuery({country: "ITA", day: "2026-11-20", lastDay: "2026-11-29", window: 7, measure: "b", basis: "per_outlet",

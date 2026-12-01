@@ -17,7 +17,8 @@ METHOD_SRC = (ROOT / "pipeline" / "methodology.py").read_text(encoding="utf-8")
 
 
 def _paragraph(html, head):
-    start = html.index("<p><strong>%s" % head)
+    # A methodology paragraph may carry an id, the target of its link in the methodology contents.
+    start = re.search(r'<p(?: id="[\w-]+")?><strong>%s' % re.escape(head), html).start()
     return html[start:html.index("</p>", start)]
 
 

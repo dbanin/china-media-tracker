@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "100";
+  var ASSET_VERSION = "101";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -3764,7 +3764,7 @@
     helpers: {searchEntry: searchEntry, parseViewQuery: parseViewQuery, viewQuery: viewQuery, mergeQuery: mergeQuery, rankCountryMatches: rankCountryMatches, staleLines: staleLines, quietLines: quietLines, viewFields: viewFields,
               monthKeys: monthKeys, valueText: valueText, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
-              pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote}};
+              pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote}};
   document.addEventListener("tracker:select", function (ev) {
     var d = (ev && ev.detail) || {};
     openView(d);
@@ -3818,7 +3818,7 @@
      and shown again when the section is (the side files load on their own, so this watches the hidden
      attribute rather than running once). */
   function syncNav() {
-    var links = Array.prototype.slice.call(document.querySelectorAll(".top-nav a[href^='#']"));
+    var links = Array.prototype.slice.call(document.querySelectorAll(".top-nav a[href^='#'], .method-toc a[href^='#']"));
     if (!links.length) return;
     var hrefs = links.map(function (a) { return a.getAttribute("href"); });
     function shown(id) { var t = document.getElementById(id); return !!t && !t.hidden && !(t.closest && t.closest("[hidden]")); }
@@ -3828,6 +3828,37 @@
     syncNav.watching = true;
     var obs = new MutationObserver(apply);
     hrefs.forEach(function (h) { var t = document.getElementById(String(h).slice(1)); if (t) obs.observe(t, {attributes: true, attributeFilter: ["hidden"]}); });
+  }
+
+  /* The methodology contents (index.html, .method-toc), pure: which part the reader is in. tops are the
+     parts' distances from the top of the window, in contents order (which is page order), null for a part
+     that is not shown; the current part is the last one whose top has passed the reading line, and -1
+     means the reader is above the first. */
+  function tocCurrent(tops, line) {
+    var cur = -1;
+    (tops || []).forEach(function (t, i) { if (typeof t === "number" && isFinite(t) && t <= line) cur = i; });
+    return cur;
+  }
+  /* Marks the part being read in the methodology contents (aria-current), so the list beside the text
+     says where the reader is; checked once per frame while the page scrolls. */
+  function watchMethodToc() {
+    var links = Array.prototype.slice.call(document.querySelectorAll(".method-toc a[href^='#']"));
+    if (!links.length || watchMethodToc.watching || !window.requestAnimationFrame) return;
+    watchMethodToc.watching = true;
+    var targets = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+    var queued = false, last = null;
+    function mark() {
+      queued = false;
+      var tops = targets.map(function (t, i) { return t && !links[i].hidden && t.getClientRects().length ? t.getBoundingClientRect().top : null; });
+      var cur = tocCurrent(tops, Math.round(window.innerHeight * 0.3));
+      if (cur === last) return;
+      last = cur;
+      links.forEach(function (a, i) { if (i === cur) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+    }
+    function queue() { if (!queued) { queued = true; window.requestAnimationFrame(mark); } }
+    window.addEventListener("scroll", queue, {passive: true});
+    window.addEventListener("resize", queue);
+    mark();
   }
 
   /* ------------------------------------------------------------------ init */
@@ -3847,7 +3878,7 @@
         ["renderMethod", renderMethod], ["renderTechnicalNotes", renderTechnicalNotes], ["renderArchiveCheck", renderArchiveCheck], ["renderFindings", renderFindings],
         ["renderStartHere", renderStartHere], ["renderExamples", renderExamples], ["renderPlanted", renderPlanted], ["measures", renderMeasures], ["copiesMap", mountCopiesMap],
         ["renderFaq", renderFaq], ["renderCta", renderCta], ["renderLoadFailures", renderLoadFailures], ["renderStaleNotice", renderStaleNotice],
-        ["renderHeaderCount", renderHeaderCount], ["syncNav", syncNav], ["applyUrlView", applyUrlView], ["landOnHash", landOnHash]
+        ["renderHeaderCount", renderHeaderCount], ["syncNav", syncNav], ["watchMethodToc", watchMethodToc], ["applyUrlView", applyUrlView], ["landOnHash", landOnHash]
       ];
       var failed = [];
       steps.forEach(function (step) {

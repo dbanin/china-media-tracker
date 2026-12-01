@@ -208,3 +208,46 @@ def test_address_bar_carries_the_view_and_section_links_land():
     assert 'id="panel-link"' in fn("renderPanel") and "copyViewLink(l)" in fn("bindClose")
     land = fn("landOnHash")
     assert "MutationObserver" in land and 'attributeFilter: ["hidden"]' in land and "readerMoved" in land and "LAND_WAIT_MS" in land
+
+
+def test_methodology_has_contents_that_reach_every_part():
+    """Methodology contents (site QA 2026-11-30): a list of the methodology's parts sits beside the text on wide
+    screens and above it on narrow ones. Every link lands on an id inside the methodology, in page order; every
+    definition paragraph with a bold lead, the differences from the original study and each block below them has
+    a link; the definitions are grouped under headings; links to parts drawn from data are hidden with them
+    (syncNav); and the part being read is marked (watchMethodToc, tocCurrent in tests/app_smoke.js)."""
+    html = _html()
+    sec = html[html.index('<section class="sec method" id="method">'):]
+    sec = sec[:sec.index("</section>")]
+    nav = re.search(r'<nav class="method-toc" aria-label="Methodology contents">(.*?)</nav>', sec, re.S)
+    assert nav, "the methodology has its contents"
+    targets = re.findall(r'<a href="#([\w-]+)">', nav.group(1))
+    body = sec[nav.end():]
+    at = []
+    for t in targets:
+        m = re.search(r'\sid="%s"' % re.escape(t), body)
+        assert m, t + " is a part of the methodology"
+        at.append(m.start())
+    assert at == sorted(at), "the contents follow the page order"
+    defs = body[body.index('<div class="defs">'):body.index('<div id="measure-method"')]
+    leads = re.findall(r'<p id="([\w-]+)"><strong>', defs)
+    assert len(re.findall(r"<p(?: id=\"[\w-]+\")?><strong>", defs)) >= 20
+    for i in leads:
+        assert i in targets or i == "study-differences", i
+    # The four differences are set under their lead paragraph and need no link of their own.
+    after = defs[defs.index('id="study-differences"'):]
+    assert len(re.findall(r"<p><strong>", after)) == 4
+    assert all(re.search(r'<p id="[\w-]+"><strong>', p) for p in re.findall(r"<p[^>]*><strong>[^<]*</strong>", defs[:defs.index('id="study-differences"')]))
+    for t in ("study-differences", "archive-check", "measure-method", "method-notes-wrap", "technical-notes-wrap", "method-facts-title", "method-export", "m-distinction"):
+        assert t in targets, t
+    assert re.findall(r'<h3 class="defs-head">([^<]+)</h3>', defs) == ["What each label means", "How it is counted", "Known limits"]
+    assert defs.index("The critical distinction is between unchecked state sourcing and independent journalism") < defs.index('id="m-provisional"')
+    assert '<h3 id="method-facts-title">Figures at the last export</h3>' in body and '<h3 id="method-export">Export and citation</h3>' in body
+    app = _app()
+    assert ".method-toc a[href^='#']" in app[app.index("function syncNav"):]
+    assert '["syncNav", syncNav], ["watchMethodToc", watchMethodToc]' in app
+    css = (DOCS / "style.css").read_text(encoding="utf-8")
+    assert ".method-toc li:has(> a[hidden]) { display: none; }" in css
+    assert re.search(r"\.method-toc \{[^}]*position: sticky;", css)
+    narrow = css[css.index(".method-layout { grid-template-columns: minmax(0, 1fr); }") - 40:]
+    assert "@media (max-width: 1100px)" in narrow[:60] and "position: static;" in narrow[:600]

@@ -50,7 +50,7 @@ def test_independent_journalism_leads_with_what_it_is_not():
     assert c.startswith("Independent journalism. " + lead)
     site = CONTENT["categories"]["independent_journalism"]
     assert site["label"] == "Independent journalism" and "proposed_clearer_label" not in site
-    html = re.search(r"<p><strong>Independent journalism\.</strong> (.*?)</p>", INDEX).group(1)
+    html = re.search(r'<p(?: id="[\w-]+")?><strong>Independent journalism\.</strong> (.*?)</p>', INDEX).group(1)
     for name, text in (("export.py", c), ("content.json", site["definition"]), ("index.html", html)):
         assert lead in text, name
         assert "The outlet's own reporting" not in text.split(lead)[0], name
