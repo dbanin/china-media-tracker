@@ -396,3 +396,27 @@ def test_keyboard_focus_survives_redraws_and_follows_the_country():
     assert 'button[aria-disabled="true"], button[aria-disabled="true"]:hover {' in css
     added = fn("focusQuietly") + fn("panelFocusAfter") + fn("focusOpener") + panel + bars + close + daily
     assert "\u2014" not in added and "\u2013" not in added
+
+
+def test_country_panel_notes_say_each_thing_once_and_keep_their_caveats():
+    """The country panel's notes were tightened (site QA 2026-11-30, clarity): each still carries its fact. The
+    breakdown names the rows left out of its sum, the paywall note keeps both shares and the lower bound, the
+    release section note keeps what a section never searched means, and the article list keeps that the waiting
+    articles are no finding."""
+    app = _app()
+    flat = " ".join(app.split())
+    assert '"Apart from the underlying items" + (k.Ap ? " and paid press release rows" : " rows") + ", which are parts of the rows above them, and the feed polls row, "' in flat
+    assert ("Paywalled articles are never read, so they are in no count above and not in the share of China coverage. "
+            "They still count in the denominator of the share of all news, which is every item the monitored outlets published, "
+            "so that share is a lower bound here.") in flat
+    assert "State origin placed in a section never searched cannot be found." in flat
+    assert "<h3>The articles behind the count</h3>" in flat
+    for part in ("each with the sentence or match that flagged it", "independent coverage follows",
+                 "(official Chinese sourcing, a weak signature, or a near copy of a credited state item)",
+                 "are shown for inspection only and are not a finding"):
+        assert part in flat, part
+    assert "further copies of one placement (a shared widget page, the same page stored twice, a numbered series), counted with it." in flat
+    assert "Leaving out the underlying items rows" not in flat and "unjudged candidates first, then the rest" not in flat
+    for t in ("Apart from the underlying items", "Paywalled articles are never read", "The articles behind the count"):
+        line = next(l for l in app.splitlines() if t in l)
+        assert "—" not in line and "–" not in line and not re.search(r"\b(we|We|our|Our)\b", line), t

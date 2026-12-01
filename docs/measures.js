@@ -111,15 +111,29 @@
   /* Measures whose provisional basis is not a pending hand check (syndication: sources verified, not hand coded). */
   var PROVISIONAL_BASIS = {syndication: "its sources were verified, but it is not hand coded"};
 
-  /* One full-notes line per provisional or withheld measure, never for the short strip. */
+  /* Full-notes lines for the provisional and withheld measures, never for the short strip. Provisional
+     measures on the same footing (the same basis and no hand check under way) share one line, so the
+     notes do not repeat one sentence per measure; a measure with a check in progress keeps its own. */
   function noticeLines(blocks) {
-    var out = [];
+    var out = [], groups = {};
     Object.keys(blocks || {}).forEach(function (id) {
       var b = blocks[id], s = statusOf(b), name = label(id, b), p = checkProgress(b);
-      if (s === "provisional") out.push(name + " is provisional: it is a new measure, report only, and " + (PROVISIONAL_BASIS[id] || "no hand check of it has passed yet") + (p ? " (" + p + ")" : "") + ". Its figures may change, and none of them changes a count on the map.");
+      if (s === "provisional") {
+        var basis = PROVISIONAL_BASIS[id] || "", key = p ? "" : "basis:" + basis;
+        if (key && groups[key]) { groups[key].names.push(name); return; }
+        var g = {names: [name], basis: basis, progress: p};
+        if (key) groups[key] = g;
+        out.push(g);
+      }
       else if (s === "withheld") out.push(name + " is withheld: " + statusTitle(b).replace(/^Withheld: /, "") + " Its figures are not shown until a new hand check passes.");
     });
-    return out;
+    return out.map(function (g) {
+      if (typeof g === "string") return g;
+      if (g.names.length === 1) return g.names[0] + " is provisional: it is a new measure, report only, and " + (g.basis || "no hand check of it has passed yet") + (g.progress ? " (" + g.progress + ")" : "") + ". Its figures may change, and none of them changes a count on the map.";
+      var names = g.names.map(function (n, i) { return i ? n.charAt(0).toLowerCase() + n.slice(1) : n; });
+      return names.slice(0, -1).join(", ") + " and " + names[names.length - 1] + " are provisional: they are new measures, report only, and " +
+        (g.basis ? g.basis.replace(/\bit is\b/, "they are") : "no hand check of any of them has passed yet") + ". Their figures may change, and none of them changes a count on the map.";
+    });
   }
 
   /* What a slot says when the measure runs but has nothing to show. what names it without an article

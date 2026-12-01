@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "113";
+  var ASSET_VERSION = "114";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -2820,8 +2820,8 @@
   function gateStoredText() {
     var ga = state.meta && state.meta.gate_accounting;
     if (!ga || !ga.copies_counted_once) return "";
-    return " To the last export " + intComma(ga.total) + " stored rows passed the gate; " + intComma(ga.copies_counted_once) +
-      " of them are further copies of one placement (a shared widget page, the same page stored twice, a numbered series) and are counted with it.";
+    return " Of the " + intComma(ga.total) + " stored rows that passed the gate to the last export, " + intComma(ga.copies_counted_once) +
+      " are further copies of one placement (a shared widget page, the same page stored twice, a numbered series), counted with it.";
   }
 
   var RELEASE_LABELS = {found: "found", none_found: "none", blocked: "blocked", unreachable: "unreachable", not_searched: "not searched"};
@@ -2906,9 +2906,9 @@
       (relay.visible ? '<tr><th scope="row"><strong>Passed the relevance gate</strong></th><td class="num"><strong>' + intComma(k.rel) + '</strong></td><td colspan="3"></td></tr>' : '') +
       '<tr><th scope="row" class="muted">Feed polls full with nothing seen before / estimated items missed' + (missedSince() ? ' (estimated since ' + esc(missedSince()) + ')' : '') + '</th><td class="num" colspan="4">' + k.sat + ' of ' + k.polls + ' / ' + (!missedSince() ? k.miss : !k.mpolls ? 'not estimated' : k.miss + (k.mpolls < k.polls ? ' over ' + k.mpolls + ' polls' : '')) + '</td></tr>' +
       '</tbody></table>';
-    html += '<p class="panel-note">' + esc(gateSumText(k, relay, " (" + windowLabel() + ")", "Leaving out the underlying items rows" + (k.Ap ? " and the paid press release row" : "") + ", which are parts of the rows above them, and the feed polls row, ")) + '</p>';
+    html += '<p class="panel-note">' + esc(gateSumText(k, relay, " (" + windowLabel() + ")", "Apart from the underlying items" + (k.Ap ? " and paid press release rows" : " rows") + ", which are parts of the rows above them, and the feed polls row, ")) + '</p>';
     html += '<p class="panel-note">Placements count one for each outlet that ran a text; underlying items count the text once, however many outlets, days or countries ran it, under each label it carries.</p>';
-    if (k.paywalled) html += '<p class="panel-note">Paywalled articles are never classified, so they are missing from every count above and from the share of China coverage. They remain in the share of monitored output denominator, which counts every item the monitored outlets published, so that share is a lower bound here.</p>';
+    if (k.paywalled) html += '<p class="panel-note">Paywalled articles are never read, so they are in no count above and not in the share of China coverage. They still count in the denominator of the share of all news, which is every item the monitored outlets published, so that share is a lower bound here.</p>';
     html += archiveCheckPanelLine(iso, name);
     var rts = (agg.routes || {})[iso] || {}, arr = (agg.arrivals || {})[iso] || {};
     if (routeList().length) {
@@ -2920,7 +2920,7 @@
     var rs = entry.release_sections;
     if (rs && rs.outlets_active) {
       var searched = rs.outlets_active - (rs.not_searched || 0);
-      html += '<p class="panel-note">Press release, sponsored and partner sections searched at ' + searched + ' of ' + rs.outlets_active + ' active outlets' + (searched ? ', found at ' + (rs.found || 0) : '') + '. Where no section was searched, state origin placed there cannot be found.</p>';
+      html += '<p class="panel-note">Press release, sponsored and partner sections were searched for at ' + searched + ' of ' + rs.outlets_active + ' active outlets' + (searched ? ' and found at ' + (rs.found || 0) : '') + '. State origin placed in a section never searched cannot be found.</p>';
     }
     languageNotes(entry).forEach(function (t) { html += '<p class="panel-note">' + esc(t) + '</p>'; });
     /* The outlet counts come from outlets.json, which counts every day to the export, not the window above. */
@@ -2936,7 +2936,7 @@
     });
     html += '</tbody></table></div>';
     html += stakeAbsenceNote(state.outlets.filter(function (o) { return o.country === iso; }));
-    html += '<h3>State origin, unchecked state sourcing and unjudged candidates first, then the rest</h3><p class="muted">State placements, unchecked state sourcing, and pieces flagged for the model that still await its judgement (official Chinese sourcing, a weak signature, or a near copy of a credited state item), each with the sentence or match that flagged it. The unjudged candidates are listed for inspection only and are not a finding. Independent coverage follows.</p><div id="panel-articles"><p class="muted">Loading</p></div>';
+    html += '<h3>The articles behind the count</h3><p class="muted">State origin, unchecked state sourcing and articles still waiting for the model come first, each with the sentence or match that flagged it; independent coverage follows. The waiting articles (official Chinese sourcing, a weak signature, or a near copy of a credited state item) are shown for inspection only and are not a finding.</p><div id="panel-articles"><p class="muted">Loading</p></div>';
     body.innerHTML = html;
     keepTableRoles(body.querySelector(".panel-breakdown"));
     bindClose();
@@ -3140,7 +3140,7 @@
      under each label (pipeline/export.py build_articles), so the line under it says it is not every counted article. */
   var ARTICLE_PAGE = 20;
   function articlesShownText(shown, total) {
-    var what = " It holds a fixed number of the country's articles, in the heading's order and newest first within each kind, so it samples the counts above rather than listing them all.";
+    var what = " The list holds a fixed number of the country's articles, in the order above and newest first within each kind, so it samples the counts above rather than listing them all.";
     return (shown >= total ? "All " + intComma(total) + " articles in this list are shown." : "Showing " + intComma(shown) + " of the " + intComma(total) + " articles in this list.") + what;
   }
   function loadArticles(iso) {

@@ -38,6 +38,17 @@ IDS.forEach(function (id) {
 var lines = M.noticeLines({alteration: prov, speed: chk, doctrine: wh, spikes: {status: "off"}});
 assert(lines.length === 2 && lines[0].indexOf("Alteration score is provisional") === 0 && lines[1].indexOf("Doctrine terms is withheld") === 0, "one note per provisional or withheld measure");
 assert(M.noticeLines(undefined).length === 0, "no notes without measures");
+/* Provisional measures on one footing share a line, so the notes do not repeat a sentence per measure; a
+   different basis (syndication) or a hand check under way keeps its own line, and withheld stays apart. */
+var grouped = M.noticeLines({alteration: {status: "provisional", label: "Alteration score"}, calendar: {status: "provisional", label: "Propaganda calendar"},
+  doctrine: {status: "provisional", label: "Doctrine terms"}, syndication: {status: "provisional", label: "Syndication deals"},
+  speed: {status: "provisional", label: "Republication speed", check: {n: 40, coded: 12}}, spikes: wh});
+assert(grouped.length === 4, "one shared line, syndication, the measure under check and the withheld one: " + grouped.length);
+assert(grouped[0] === "Alteration score, propaganda calendar and doctrine terms are provisional: they are new measures, report only, and no hand check of any of them has passed yet. Their figures may change, and none of them changes a count on the map.", "shared line: " + grouped[0]);
+assert(grouped[1].indexOf("Syndication deals is provisional: it is a new measure, report only, and its sources were verified, but it is not hand coded.") === 0, "syndication keeps its basis: " + grouped[1]);
+assert(grouped[2].indexOf("Republication speed is provisional") === 0 && grouped[2].indexOf("(12 of 40 coded)") !== -1, "a check under way keeps its own line: " + grouped[2]);
+assert(/ is withheld: /.test(grouped[3]), "withheld stays its own line: " + grouped[3]);
+assert(grouped.every(function (t) { return t.indexOf("—") === -1 && t.indexOf("–") === -1; }), "no dashes");
 var paras = M.methodParagraphs({alteration: Object.assign({method_text: "First.\n\nSecond."}, prov), spikes: {status: "off", method_text: "x"}});
 assert(paras.length === 2 && paras[0].indexOf("Alteration score") !== -1 && paras[1].indexOf("Second.") !== -1, "method paragraphs skip off measures");
 var mb = M.methodBlocks({alteration: Object.assign({method_text: "First.\n\nSecond."}, prov), spikes: {status: "off", method_text: "x"}});
