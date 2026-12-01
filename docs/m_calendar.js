@@ -48,17 +48,19 @@
   function num(v) { return typeof v === "number" ? (Math.round(v * 100) / 100).toFixed(2) : "n/a"; }
   function safeUrl(u) { return /^https:\/\/[^\s"'<>]+$/.test(String(u || "")) ? String(u) : ""; }
 
-  /* One comparison in words: the ratio with its interval, or why there is none. */
+  function days(n, word) { return n + " " + word + (n === 1 ? " day" : " days"); }
+  /* One comparison in words, said once after its "Against normal days:" label: the ratio with its
+     interval, or why there is none. */
   function compText(t, against) {
     if (!t) return "";
     if (t.state === "tested") {
       var iv = typeof t.ci_high === "number" ? num(t.ci_low) + " to " + num(t.ci_high) : "from " + num(t.ci_low) + ", no upper bound";
-      var s = num(t.ratio) + " times " + against + " (95 percent interval " + iv + ", " + t.window_days + " days against " + t.comparison_days + ")";
+      var s = num(t.ratio) + " times (95 percent interval " + iv + ", " + t.window_days + " days against " + t.comparison_days + ")";
       if (typeof t.p_shift === "number") s += ", shifted windows p " + num(t.p_shift);
       return s;
     }
     if (t.state === "no_comparison_volume") return "no state origin on the " + against;
-    return "too few days against " + against + " (" + (t.window_days || 0) + " usable window days, " + (t.comparison_days || 0) + " comparison days)";
+    return "too few days (" + days(t.window_days || 0, "usable window") + ", " + days(t.comparison_days || 0, "comparison") + ")";
   }
   function verdict(t) {
     if (!t || t.state !== "tested") return "";
@@ -103,6 +105,7 @@
   }
 
   var MIN_COMPARISON = 14;   /* calendar_test.MIN_COMPARISON_DAYS */
+  var NORMAL_SPAN = 56;      /* calendar_test.NORMAL_SPAN_DAYS: normal days come from this many days either side */
   var names = {};
   function windowHtml(w) {
     var c = w.comparisons || {}, n = c.normal, o = c.other;
@@ -110,15 +113,16 @@
     var lines = [];
     if (w.kind === "added_later") lines.push("Added or changed on " + shortDate(w.added_on) + ", after the pre-registration.");
     if (w.state === "in_progress") lines.push("Window still running to " + dayMonth(w.window_end) + "; figures are for its days so far.");
+    /* a window the dense calendar starves of normal days for good: said once, beside the normal days' count */
+    var never = typeof w.normal_possible === "number" && w.normal_possible < MIN_COMPARISON && (!n || n.state !== "tested") ?
+      "never enough: at most " + w.normal_possible + " days within " + NORMAL_SPAN + " either side lie outside every window" : "";
     if ((!n || n.state !== "tested") && (!o || o.state !== "tested")) {
-      lines.push("Too few days to test: " + ((o && o.window_days) || 0) + " usable window days, " + ((n && n.comparison_days) || 0) +
-                 " normal and " + ((o && o.comparison_days) || 0) + " other comparison days.");
+      lines.push("Too few days to test: " + days((o && o.window_days) || 0, "usable window") + ", " + ((n && n.comparison_days) || 0) +
+                 " normal and " + ((o && o.comparison_days) || 0) + " other comparison days" + (never ? "; normal days are " + never : "") + ".");
     } else {
-      lines.push("Against normal days: " + compText(n, "normal days") + ".");
+      lines.push("Against normal days: " + compText(n, "normal days") + (never ? ", and " + never : "") + ".");
       lines.push("Against other days: " + compText(o, "other days") + ".");
     }
-    if (typeof w.normal_possible === "number" && w.normal_possible < MIN_COMPARISON && (!n || n.state !== "tested"))
-      lines.push("Normal days can never be enough here: at most " + w.normal_possible + " lie within 56 days outside every window.");
     var ov = (w.overlaps || []).map(function (id) { return names[id] || id; });
     if (ov.length) lines.push("Shares days with " + ov.join(", ") + ", so the results are not independent.");
     var mt = mentionText(o && o.state === "tested" ? o : n);
@@ -170,10 +174,10 @@
     baseYear = String(data.compiled_on || "").slice(0, 4);
     names = {};
     data.windows.forEach(function (w) { if (w && w.id) names[w.id] = w.name; });
-    html += '<p class="cal-sub">Chinese political dates fixed in advance, each with ' + esc(data.lead_days) + ' days before and ' + esc(data.lag_days) +
-      ' after, set against normal days outside every window (same weekdays) and, while those are few, against every other usable day, which includes the windows of other events. The list was compiled on ' +
-      esc(shortDate(data.compiled_on)) + ' and committed as the pre-registration. ' + esc(data.normal_days) + ' normal days so far; ' +
-      esc(Math.round((data.calendar_days_in_windows || 0) * 100)) + ' percent of the days the calendar covers fall in some window.</p>';
+    html += '<p class="cal-sub">Is state origin more common around Chinese political dates fixed in advance? Each window runs from ' + esc(data.lead_days) +
+      ' days before a date to ' + esc(data.lag_days) + ' after. It is set against normal days outside every window (same weekdays) and, while those are few, against every other usable day, other events\' windows included. The list was compiled and committed as the pre-registration on ' +
+      esc(shortDate(data.compiled_on)) + '. ' + esc(data.normal_days) + ' normal days so far; ' +
+      esc(Math.round((data.calendar_days_in_windows || 0) * 100)) + ' percent of the calendar\'s days fall in some window.</p>';
     html += '<p class="cal-label">Windows beginning on or before ' + esc(shortDate(data.compiled_on)) + ': retrospective</p>';
     html += L.retro.length || L.retroUpcoming.length ? '<ul class="cal-list">' + L.retro.map(windowHtml).join("") + L.retroUpcoming.map(upcomingHtml).join("") + '</ul>' : '<p class="cal-more">None yet.</p>';
     html += '<p class="cal-label">Windows beginning from ' + esc(shortDate(nextDay(data.compiled_on))) + ': fixed in advance</p>';

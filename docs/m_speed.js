@@ -18,11 +18,6 @@
   var SEG = TIMED.concat(DATED);
   var LABELS = {same_hour: "Same hour", same_day: "Same day", days_1_3: "1 to 3 days", later: "Later",
                 same_date: "Same date (date only)", date_1_3: "1 to 3 days (date only)", date_later: "Later (date only)"};
-  var SOURCES = {ref_xinhua_en: "Xinhua English", ref_cgtn_en: "CGTN English", ref_china_daily_en: "China Daily",
-                 ref_global_times_en: "Global Times", ref_peoples_daily_en: "People's Daily English",
-                 ref_peoples_daily_it: "People's Daily Italian", ref_ecns_en: "ECNS",
-                 ref_cgtn_africa_en: "CGTN Africa", ref_china_daily_africa_en: "China Daily Africa",
-                 ref_xinhua_africa_en: "Xinhua Africa (English)", ref_xinhua_africa_fr: "Xinhua Afrique (French)"};
   var TOP_OUTLETS = 10;
 
   function num(v) { return typeof v === "number" && isFinite(v) ? v : 0; }
@@ -38,7 +33,8 @@
   }
   function pct(n, d) { return d ? Math.round(100 * n / d) + "%" : "n/a"; }
   function share(x) { return Math.round(100 * num(x)) + "%"; }
-  function sourceName(id) { return SOURCES[id] || String(id || "unknown"); }
+  function sourceName(id) { return M && M.refSourceName ? M.refSourceName(id) : String(id || "unknown"); }
+  function big(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
   /* One stacked bar of the buckets inside the distribution. */
   function bar(label, s, esc) {
@@ -86,8 +82,17 @@
       '<p class="sp-note">Outlets with timed pairs of at least ' + min + ' distinct originals, fastest median first. Middle half is the 25th to 75th percentile.</p>';
   }
 
-  /* The counts kept outside the bars, and coverage. */
-  function notes(data, esc) {
+  /* True when the alteration panel above, in the same section, already lists these same reference
+     sources' fetch counts: then this panel points to it instead of printing the list twice. */
+  function listedAbove(data, api) {
+    var blocks = (api && api.meta && api.meta.measures) || {}, alt = api && api.data && api.data.alteration;
+    var shown = M && !M.isOff(blocks.alteration) && !M.isWithheld(blocks.alteration);
+    return !!(shown && alt && alt.totals && alt.totals.scored && (alt.reference_sources || []).length &&
+              JSON.stringify(alt.reference_sources) === JSON.stringify(data.reference_sources || []));
+  }
+
+  /* The counts kept outside the bars, coverage, the sources whose times need care and their fetch status. */
+  function notes(data, esc, api) {
     var out = [], cov = data.coverage || {};
     ["absolute", "relative"].forEach(function (k) {
       var b = ((data[k] || {}).overall || {}).buckets || {}, ahead = num(b.copy_precedes_original), none = num(b.no_credible_time);
@@ -96,24 +101,36 @@
         plural(ahead, "copy", "copies") + " ran more than an hour ahead of " + (ahead === 1 ? "its" : "their") + " original and " +
         plural(none, "pair") + " had no credible time; both are counted here and kept out of the bars.");
     });
-    if (num(cov.copies)) out.push("Of " + plural(num(cov.copies), "state origin copy", "state origin copies") + ", " + num(cov.reference) +
-      " were paired with the state outlet's own page, " + num(cov.monitored) + " only with an earlier monitored copy, and " +
-      num(cov.none) + " with no original.");
+    if (num(cov.copies)) out.push("Of " + big(cov.copies) + " state origin " + (num(cov.copies) === 1 ? "copy" : "copies") + ", " + big(cov.reference) +
+      " were paired with the state outlet's own page, " + big(cov.monitored) + " only with an earlier monitored copy, and " +
+      big(cov.none) + " with no original.");
+    var care = [], dayOne = false;
     (data.diagnostics || []).filter(function (d) { return d.flags && d.flags.length; }).forEach(function (d) {
-      var why = [];
+      var why = [], mostly = d.flags.indexOf("mostly date only") !== -1;
       if (d.flags.indexOf("published after discovery") !== -1) why.push(share(d.share_negative) + " of its timed items carry a time after the tracker found them, which points to a zone labelled wrongly");
-      if (d.flags.indexOf("mostly date only") !== -1) why.push(share(d.share_date_only) + " give only a date");
-      if (d.flags.indexOf("date only after day one") !== -1) why.push(share(d.share_date_only_after_day_one) + " still give only a date after their first day, when the page's own time should have been read");
+      if (mostly) why.push(share(d.share_date_only) + " give only a date");
+      if (d.flags.indexOf("date only after day one") !== -1) {
+        dayOne = true;
+        why.push(share(d.share_date_only_after_day_one) + (mostly ? " still do" : " still give only a date") + " after their first day");
+      }
       if (d.flags.indexOf("earlier than expected") !== -1) why.push(share(d.time_check && d.time_check.share_earlier) + " of the items it lists twice read more than an hour earlier on its second listing, which points to a change of time zone");
       if (d.flags.indexOf("later than expected") !== -1) why.push(share(d.time_check && d.time_check.share_later) + " of the items it lists twice read more than an hour later on its second listing");
-      if (why.length) out.push("Times from " + sourceName(d.source) + " need care: " + why.join(", and ") + ".");
+      if (!why.length) return;
+      var w = why.join("; "), same = care.filter(function (c) { return c.why === w; })[0];
+      if (same) same.names.push(sourceName(d.source)); else care.push({names: [sourceName(d.source)], why: w});
     });
+    /* sources with the same figures share one entry: "A and B (100% give only a date)" */
+    if (care.length) out.push("Times that need care: " + care.map(function (c) {
+      return c.names.slice(0, -1).join(", ") + (c.names.length > 1 ? " and " : "") + c.names[c.names.length - 1] + " (" + c.why + ")";
+    }).join(", ") + "." +
+      (dayOne ? " After a page's first day, its own time should have been read." : ""));
     var srcs = data.reference_sources || [];
-    if (srcs.length) out.push("State outlets' own pages: " + srcs.map(function (d) {
-      var st = d.statuses || {}, bits = [num(st.fetched) + " of " + num(d.items) + " fetched"];
-      if (st.expired) bits.push(num(st.expired) + " expired unread");
-      if (st.failed) bits.push(num(st.failed) + " failed");
-      if (st.paywalled) bits.push(num(st.paywalled) + " paywalled");
+    if (srcs.length && listedAbove(data, api)) out.push("State outlets' own pages: fetch counts as listed under the alteration score above.");
+    else if (srcs.length) out.push("State outlets' own pages: " + srcs.map(function (d) {
+      var st = d.statuses || {}, bits = [big(st.fetched) + " of " + big(d.items) + " fetched"];
+      if (st.expired) bits.push(big(st.expired) + " expired unread");
+      if (st.failed) bits.push(big(st.failed) + " failed");
+      if (st.paywalled) bits.push(big(st.paywalled) + " paywalled");
       return sourceName(d.source) + " " + bits.join(", ");
     }).join("; ") + ".");
     return out.length ? '<ul class="sp-notes">' + out.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join("") + '</ul>' : "";
@@ -146,7 +163,7 @@
     var anyA = num(a.overall && a.overall.n) > 0, anyR = num(r.overall && r.overall.n) > 0;
     var html = head;
     if (!anyA && !anyR) {
-      html += '<p class="m-empty">No paired copy has two credible publication times yet, so there is nothing to show for the republication speed.</p>' + notes(data, esc);
+      html += '<p class="m-empty">No paired copy has two credible publication times yet, so there is nothing to show for the republication speed.</p>' + notes(data, esc, api);
       slot.innerHTML = html;
       return;
     }
@@ -156,7 +173,7 @@
     html += '<p class="sp-note">The figure beside each bar is the median of its timed pairs, shown from ' + (num(data.min_group_median) || 5) +
       ' distinct originals, since one state text run by many outlets is many pairs but one original. A copy up to an hour ahead of its original counts as the same hour.</p>';
     if (anyA) html += outletTable(a, data, api);
-    html += notes(data, esc);
+    html += notes(data, esc, api);
     slot.innerHTML = html;
   }
 

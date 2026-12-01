@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "108";
+  var ASSET_VERSION = "109";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -1430,7 +1430,8 @@
     var sec = MS ? MS.SECTIONS.filter(function (x) { return x.measures.indexOf(id) !== -1; })[0] : null;
     return {id: id, slot: MS && MS.SLOTS[id] ? el(MS.SLOTS[id]) : null, section: sec ? el(sec.id) : null,
             meta: state.meta, names: state.names, esc: esc, countryName: countryName, M: MS, C: C,
-            content: state.content};   /* content.json, for prose a measure carries there (spike_news) */
+            content: state.content,    /* content.json, for prose a measure carries there (spike_news) */
+            data: state.measureData};  /* every measure's side file, so a panel can see what another one shows */
   }
   function renderMeasures() {
     if (!MS) return;

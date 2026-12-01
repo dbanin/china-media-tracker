@@ -41,7 +41,10 @@
   assert(slot.hidden === false, "shown when provisional");
   assert(h.indexOf('aria-label="Propaganda calendar (provisional)"') !== -1 && h.indexOf("m-chip-provisional") !== -1, "provisional heading and chip");
   assert(h.indexOf("retrospective") !== -1 && h.indexOf("fixed in advance") !== -1, "both kinds labelled");
-  assert(h.indexOf("1.60 times other days") !== -1 && h.indexOf("cal-verdict") !== -1, "the ratio and verdict");
+  assert(h.indexOf("Against other days: 1.60 times (95 percent interval 1.20 to 2.10, 6 days against 20)") !== -1 && h.indexOf("cal-verdict") !== -1, "the ratio and verdict");
+  assert(h.indexOf("times other days") === -1 && h.indexOf("too few days against") === -1, "each comparison names its days once");
+  assert(h.indexOf("Against normal days: too few days (4 usable window days, 3 comparison days).") !== -1, "too few normal days, with the counts");
+  assert(C.compText(comp("too_few_days", {window_days: 1, comparison_days: 1}), "normal days") === "too few days (1 usable window day, 1 comparison day)", "singular days");
   assert(h.indexOf("5 of 40 state origin headlines") !== -1, "the mention share");
   assert(h.indexOf("Days left out: 2 for a ruleset change") !== -1, "excluded days named");
   assert(h.indexOf("<b>and</b>") === -1 && h.indexOf("&lt;b&gt;") !== -1, "names are escaped");
@@ -77,7 +80,12 @@
   d2.windows.push(run, later, phase3);
   M.get("calendar").render(prov, d2, api);
   var h2 = slot.innerHTML;
-  assert(h2.indexOf("Normal days can never be enough here: at most 6") !== -1, "a window the dense calendar starves of normal days");
+  assert(h2.indexOf("Against normal days: too few days (3 usable window days, 3 comparison days), and never enough: at most 6 days within 56 either side lie outside every window.") !== -1, "a window the dense calendar starves of normal days, said beside its count");
+  assert(h2.split("never enough").length === 2, "said once");
+  var d3 = JSON.parse(JSON.stringify(data));
+  d3.windows[1].normal_possible = 6;
+  M.get("calendar").render(prov, d3, api);
+  assert(slot.innerHTML.indexOf("Too few days to test: 0 usable window days, 20 normal and 20 other comparison days; normal days are never enough: at most 6 days within 56 either side lie outside every window.") !== -1, "an untested, starved window in one sentence");
   assert(h2.indexOf("Shares days with National Day &lt;b&gt;and&lt;/b&gt; Golden Week") !== -1, "overlapping windows named");
   assert(h2.indexOf("Window still running to 1 Nov") !== -1, "running window");
   assert(h2.indexOf("Added or changed after the pre-registration") !== -1 && h2.indexOf("Added or changed on 29 Oct 2026, after the pre-registration.") !== -1, "added later shown apart");

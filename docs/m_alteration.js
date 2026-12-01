@@ -24,10 +24,7 @@
     no_reference_match: "no reference item matched",
     alignment_rejected: "candidates under 30% aligned"
   };
-  var SOURCES = {ref_xinhua_en: "Xinhua English", ref_cgtn_en: "CGTN", ref_china_daily_en: "China Daily",
-                 ref_global_times_en: "Global Times", ref_peoples_daily_en: "People's Daily English",
-                 ref_ecns_en: "ECNS", ref_cgtn_africa_en: "CGTN Africa", ref_china_daily_africa_en: "China Daily Africa",
-                 ref_xinhua_africa_en: "Xinhua Africa (English)", ref_xinhua_africa_fr: "Xinhua Afrique (French)"};
+  function sourceName(id) { return M ? M.refSourceName(id) : String(id || "unknown"); }
 
   function esc(s) { return M ? M.esc(s) : String(s === null || s === undefined ? "" : s); }
   function pct(x) { return typeof x === "number" ? Math.round(x * 100) + "%" : "n/a"; }
@@ -104,7 +101,7 @@
       if (st.failed) bits.push(num(st.failed) + " failed");
       if (st.paywalled) bits.push(num(st.paywalled) + " paywalled");
       if ((d.flags || []).indexOf("date only after day one") !== -1) bits.push(pct(d.share_date_only_after_day_one) + " still date only after a day");
-      return (SOURCES[d.source] || d.source) + " " + bits.join(", ");
+      return sourceName(d.source) + " " + bits.join(", ");
     }).join("; ") + ".";
   }
 

@@ -71,7 +71,7 @@
   assert(h.indexOf("32 pairs, 9 originals") !== -1 && h.indexOf(">11<") !== -1, "distinct originals beside the pairs and in the table");
   assert(h.indexOf("Italpress") < h.indexOf("Slow Daily") && h.indexOf("Italy") !== -1 && h.indexOf("30 min") !== -1, "ranked outlet table");
   assert(h.indexOf("1 copy ran more than an hour ahead") !== -1, "copies ahead are counted outside");
-  assert(h.indexOf("ECNS need care") !== -1 && h.indexOf("80%") !== -1 && h.indexOf("CGTN English need care") === -1, "flagged sources only");
+  assert(h.indexOf("Times that need care: ECNS (80% of its timed items carry a time after the tracker found them") !== -1 && h.indexOf("CGTN English (") === -1, "flagged sources only, in one line");
   assert(h.indexOf("sp-same_date") !== -1, "date only buckets drawn apart");
   assert(h.indexOf("\u2014") === -1 && h.indexOf("\u2013") === -1, "no dashes");
 
@@ -87,9 +87,43 @@
   flagged.reference_sources = [{source: "ref_cgtn_en", items: 992, statuses: {fetched: 100, expired: 800, failed: 3, paywalled: 0}}];
   S.render(prov, flagged, api(slot));
   var f = slot.innerHTML;
-  assert(f.indexOf("CGTN English need care: 90% of the items it lists twice read more than an hour earlier") !== -1, "earlier than expected flag");
-  assert(f.indexOf("Global Times need care: 42% still give only a date after their first day") !== -1, "date only after day one flag");
+  assert(f.indexOf("Times that need care: CGTN English (90% of the items it lists twice read more than an hour earlier") !== -1, "earlier than expected flag");
+  assert(f.indexOf("Global Times (42% still give only a date after their first day)") !== -1, "date only after day one flag");
+  assert(f.indexOf("After a page&#39;s first day, its own time should have been read.") !== -1, "why a date only time needs care, said once");
+  assert((f.match(/need care/g) || []).length === 1, "the flagged sources share one line");
   assert(f.indexOf("CGTN English 100 of 992 fetched, 800 expired unread, 3 failed") !== -1, "fetch status per source");
+
+  /* Both flags on one source: the second says "still do"; numbers carry thousands separators; language
+     editions are named in words, never as raw ids. */
+  var both = JSON.parse(JSON.stringify(flagged));
+  both.diagnostics = [{source: "ref_peoples_daily_es", flags: ["mostly date only", "date only after day one"], share_date_only: 1, share_date_only_after_day_one: 1}];
+  both.reference_sources = [{source: "ref_xinhua_es", items: 13026, statuses: {fetched: 4799, expired: 1251, failed: 6976}}];
+  both.coverage = {copies: 4098, reference: 208, monitored: 210, none: 3680};
+  S.render(prov, both, api(slot));
+  var g = slot.innerHTML;
+  assert(g.indexOf("People&#39;s Daily Spanish (100% give only a date; 100% still do after their first day)") !== -1, "both date flags, said once each");
+  assert(g.indexOf("Xinhua Spanish 4,799 of 13,026 fetched, 1,251 expired unread, 6,976 failed") !== -1, "named edition and separators");
+  assert(g.indexOf("Of 4,098 state origin copies, 208 were paired") !== -1, "coverage with separators");
+  assert(g.indexOf("ref_") === -1, "no raw reference source id");
+  var twins = JSON.parse(JSON.stringify(both));
+  twins.diagnostics.push({source: "ref_peoples_daily_fr", flags: ["mostly date only", "date only after day one"], share_date_only: 1, share_date_only_after_day_one: 1});
+  S.render(prov, twins, api(slot));
+  assert(slot.innerHTML.indexOf("People&#39;s Daily Spanish and People&#39;s Daily French (100% give only a date; 100% still do after their first day).") !== -1, "sources with the same figures share one entry");
+
+  /* The alteration panel above already lists the same fetch counts: point to it, do not print them twice. */
+  var altData = {totals: {scored: 5}, reference_sources: both.reference_sources};
+  var withAlt = function (status, alt) {
+    var a = api(slot); a.meta = {measures: {alteration: {status: status}}}; a.data = {alteration: alt}; return a;
+  };
+  S.render(prov, both, withAlt("provisional", altData));
+  var d1 = slot.innerHTML;
+  assert(d1.indexOf("fetch counts as listed under the alteration score above") !== -1 && d1.indexOf("4,799 of 13,026") === -1, "listed once, above");
+  S.render(prov, both, withAlt("off", altData));
+  assert(slot.innerHTML.indexOf("4,799 of 13,026") !== -1, "alteration off: the list is printed here");
+  S.render(prov, both, withAlt("provisional", {totals: {scored: 0}, reference_sources: both.reference_sources}));
+  assert(slot.innerHTML.indexOf("4,799 of 13,026") !== -1, "alteration shows no list without scored copies: printed here");
+  S.render(prov, both, withAlt("provisional", {totals: {scored: 5}, reference_sources: [{source: "ref_xinhua_es", items: 1, statuses: {fetched: 1}}]}));
+  assert(slot.innerHTML.indexOf("4,799 of 13,026") !== -1, "a different list above: printed here");
 
   /* Outlets below the minimum: no ranking. */
   var few = JSON.parse(JSON.stringify(data));

@@ -9,7 +9,7 @@
      sparkMarks(block, data, api, spark)  draws on the map timeline; spark = {svg (d3 selection), x(day)
                                      -> px or null, days, w, h}. May return a sentence for the hint.
      findingsExtra(block, data, api) returns HTML for the slot under What we found, or "".
-   api = {id, slot, section, meta, names, esc, countryName, M, C}.
+   api = {id, slot, section, meta, names, esc, countryName, M, C, content, data}; data maps each measure id to its side file.
 
    No DOM access outside hideIfOff, so it can be tested in Node or jsc. Loaded in the browser as
    window.TrackerMeasures and in Node via module.exports. */
@@ -159,6 +159,23 @@
     return out;
   }
 
+  /* A state outlet's own pages (a reference source id such as ref_xinhua_es) in words: "Xinhua Spanish".
+     Shared by the alteration and speed panels, so neither shows a raw id. */
+  var REF_NAMES = {ref_cgtn_en: "CGTN English", ref_ecns_en: "ECNS", ref_china_daily_en: "China Daily",
+                   ref_global_times_en: "Global Times", ref_cgtn_africa_en: "CGTN Africa", ref_china_daily_africa_en: "China Daily Africa",
+                   ref_xinhua_africa_en: "Xinhua Africa (English)", ref_xinhua_africa_fr: "Xinhua Afrique (French)"};
+  var REF_OUTLETS = {xinhua: "Xinhua", cgtn: "CGTN", peoples_daily: "People's Daily", china_daily: "China Daily",
+                     global_times: "Global Times", ecns: "ECNS", chinanews: "China News Service"};
+  var REF_LANGS = {en: "English", ar: "Arabic", es: "Spanish", fr: "French", it: "Italian", pt: "Portuguese", ru: "Russian",
+                   de: "German", ja: "Japanese", ko: "Korean", zh: "Chinese"};
+  function refSourceName(id) {
+    var s = String(id || "");
+    if (REF_NAMES[s]) return REF_NAMES[s];
+    var m = /^ref_([a-z_]+?)_([a-z]{2})$/.exec(s);
+    if (m && REF_OUTLETS[m[1]] && REF_LANGS[m[2]]) return REF_OUTLETS[m[1]] + " " + REF_LANGS[m[2]];
+    return s || "unknown";
+  }
+
   /* Run every registered renderer for the blocks, each in its own try/catch. getApi(id) gives its api.
      Returns the ids that failed, with their messages. */
   function renderAll(blocks, dataById, getApi) {
@@ -198,5 +215,5 @@
           register: register, get: get, ids: ids, esc: esc, statusOf: statusOf, isOff: isOff, isWithheld: isWithheld,
           checkProgress: checkProgress, statusTitle: statusTitle, statusChip: statusChip, provisionalSuffix: provisionalSuffix,
           hideIfOff: hideIfOff, sectionVisible: sectionVisible, noticeLines: noticeLines, emptyState: emptyState, methodBlocks: methodBlocks,
-          methodParagraphs: methodParagraphs, renderAll: renderAll, findingsHtml: findingsHtml, sparkAll: sparkAll};
+          methodParagraphs: methodParagraphs, refSourceName: refSourceName, renderAll: renderAll, findingsHtml: findingsHtml, sparkAll: sparkAll};
 }));
