@@ -197,5 +197,12 @@
   assert(H.themeCurveSubject("Italy", "wires") === "in Italy", "a selected country names itself");
   assert(H.themeCurveSubject("", "both") === "in all monitored countries" && H.themeCurveSubject("", "wires") === "on the worldwide wires alone" &&
          H.themeCurveSubject("", "country") === "in the country outlets of all monitored countries", "the hint says which outlets the curve sums");
+  /* The country panel's article list comes 20 at a time (site QA 2026-11-30): the line under it says how many of
+     the list are shown and that the list is a capped sample of the panel's counts, never all of them. */
+  assert(H.articlePage === 20, "twenty articles a page: " + H.articlePage);
+  var part = H.articlesShownText(20, 80), whole = H.articlesShownText(80, 80);
+  assert(/^Showing 20 of the 80 articles in this list\. /.test(part) && /^All 80 articles in this list are shown\. /.test(whole), "shown of total: " + part + " | " + whole);
+  assert([part, whole].every(function (t) { return /fixed number/.test(t) && /newest first/.test(t) && /rather than listing them all\.$/.test(t); }), "the list says it samples the counts: " + part);
+  assert(H.articlesShownText(1200, 1500).indexOf("1,200 of the 1,500") > 0, "thousands separators");
   console.log("app smoke ok");
 })();

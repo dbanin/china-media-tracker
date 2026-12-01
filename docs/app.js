@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "109";
+  var ASSET_VERSION = "110";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -15,7 +15,7 @@
     metric: "count_a", measure: "a", basis: "count", route: null, windowDays: 30, distribution: "both", themeSort: null, themeEnd: null, themePlaying: null, themeWindow: 30, mode: "all", endDate: null, selected: null, playing: null, zoomIso: null, zoomK: 1, lastCountry: null,
     meta: null, latest: null, series: [], months: {}, outlets: [], names: {}, officialNames: {}, numToIso: {}, topo: null,
     content: null, examples: null, planted: null, plantedShowAll: false, measureData: {},
-    articlesCache: {}, scaleCache: {}, loadFailures: [], mapped: null,
+    articlesCache: {}, articlesShown: {}, scaleCache: {}, loadFailures: [], mapped: null,
     monthsAll: [], monthsFailed: {}, monthsLoading: null, seriesByDate: {}, generations: [], barsShowAll: false
   };
 
@@ -2735,11 +2735,11 @@
       body.innerHTML = '<h2>Select a country</h2><p class="muted">' + esc(introText) + '</p>' +
         (top3.length ? '<div class="panel-shortcuts" id="panel-shortcuts"><span class="ps-label">Jump to the top ' + top3.length + ':</span>' +
           top3.map(function (r) { return '<button type="button" class="ps-btn" data-iso="' + esc(r.iso) + '">' + esc(r.name) + '</button>'; }).join("") + '</div>' : '') +
-        (t ? '<h3>' + esc(totalsHead) + '</h3><table><tr><th>' + esc(clearerLabel("A", "State origin")) + '</th><td class="num">' + intComma(t.A) + '</td></tr>' +
-          '<tr class="undetermined-row"><th>' + esc(UNDETERMINED_ROW) + '</th><td class="num">' + intComma((t.U || 0)) + '</td></tr>' +
-          '<tr><th>' + esc(clearerLabel("B", "Unchecked state sourcing")) + '</th><td class="num' + (relayAll.publishable ? '' : ' relay-state') + '">' + esc(relayText(relayAll, t.B)) + '</td></tr><tr><th>' + esc(clearerLabel("pending", "Official Chinese sourcing, verification pending")) + '</th><td class="num">' + intComma(t.pending) + '</td></tr><tr><th>' + esc(clearerLabel("C", "Independent journalism")) + '</th><td class="num">' + intComma(t.C) + '</td></tr><tr><th>' + esc(clearerLabel("N", "Not relevant")) + '</th><td class="num">' + intComma(t.N) + '</td></tr><tr><th>' + esc(clearerLabel("paywalled", "Paywalled, unread and uncounted")) + '</th><td class="num">' + intComma(t.paywalled) + '</td></tr>' +
-          gateRows(t).map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td class="num">' + intComma(r[1]) + '</td></tr>'; }).join("") +
-          (relayAll.visible ? '<tr><th>Passed the relevance gate</th><td class="num"><strong>' + intComma((t.rel || 0)) + '</strong></td></tr>' : '') + '</table>' +
+        (t ? '<h3>' + esc(totalsHead) + '</h3><table><tr><th scope="row">' + esc(clearerLabel("A", "State origin")) + '</th><td class="num">' + intComma(t.A) + '</td></tr>' +
+          '<tr class="undetermined-row"><th scope="row">' + esc(UNDETERMINED_ROW) + '</th><td class="num">' + intComma((t.U || 0)) + '</td></tr>' +
+          '<tr><th scope="row">' + esc(clearerLabel("B", "Unchecked state sourcing")) + '</th><td class="num' + (relayAll.publishable ? '' : ' relay-state') + '">' + esc(relayText(relayAll, t.B)) + '</td></tr><tr><th scope="row">' + esc(clearerLabel("pending", "Official Chinese sourcing, verification pending")) + '</th><td class="num">' + intComma(t.pending) + '</td></tr><tr><th scope="row">' + esc(clearerLabel("C", "Independent journalism")) + '</th><td class="num">' + intComma(t.C) + '</td></tr><tr><th scope="row">' + esc(clearerLabel("N", "Not relevant")) + '</th><td class="num">' + intComma(t.N) + '</td></tr><tr><th scope="row">' + esc(clearerLabel("paywalled", "Paywalled, unread and uncounted")) + '</th><td class="num">' + intComma(t.paywalled) + '</td></tr>' +
+          gateRows(t).map(function (r) { return '<tr><th scope="row">' + esc(r[0]) + '</th><td class="num">' + intComma(r[1]) + '</td></tr>'; }).join("") +
+          (relayAll.visible ? '<tr><th scope="row">Passed the relevance gate</th><td class="num"><strong>' + intComma((t.rel || 0)) + '</strong></td></tr>' : '') + '</table>' +
           '<p class="panel-note">' + esc(gateSumText(t, relayAll, totalsSpan)) + esc(gateStoredText()) + '</p>' + worldItemsNote(t, relayAll) : '<p class="muted">No totals available.</p>');
       Array.prototype.forEach.call(body.querySelectorAll(".ps-btn"), function (btn) {
         btn.addEventListener("click", function () { selectCountry(btn.getAttribute("data-iso")); });
@@ -2776,32 +2776,32 @@
     var relayCells = relay.visible
       ? '<td class="num">' + intComma(k.B) + '</td><td class="num">' + intComma(k.Br) + '</td><td class="num">' + intComma(k.Bl) + '</td><td class="num">' + intComma(rv.B) + '</td>'
       : '<td class="num relay-state" colspan="4">' + esc(relayText(relay, 0)) + '</td>';
-    html += '<h3>Breakdown, ' + esc(windowLabel()) + '</h3><table><tr><th></th><th class="num">All</th><th class="num">Rules</th><th class="num">Model</th><th class="num">Human</th></tr>' +
-      '<tr><td>' + esc(clearerLabel("A", "State origin")) + '</td><td class="num">' + intComma(k.A) + '</td><td class="num">' + intComma(k.Ar) + '</td><td class="num">' + intComma(k.Al) + '</td><td class="num">' + intComma(rv.A) + '</td></tr>' +
-      '<tr><td class="muted"' + (agg.underlyingSummed ? ' title="' + esc(C.UNDERLYING_SUMMED) + '"' : '') + '>Underlying items among them' + (agg.underlyingSummed ? ' (summed day by day)' : '') + '</td><td class="num">' + intComma(k.uniqA) + '</td><td></td><td></td><td></td></tr>' +
+    html += '<h3>Breakdown, ' + esc(windowLabel()) + '</h3><table class="panel-breakdown"><thead><tr><td class="pb-corner"></td><th scope="col" class="num">All</th><th scope="col" class="num">Rules</th><th scope="col" class="num">Model</th><th scope="col" class="num">Human</th></tr></thead><tbody>' +
+      '<tr><th scope="row">' + esc(clearerLabel("A", "State origin")) + '</th><td class="num">' + intComma(k.A) + '</td><td class="num">' + intComma(k.Ar) + '</td><td class="num">' + intComma(k.Al) + '</td><td class="num">' + intComma(rv.A) + '</td></tr>' +
+      '<tr><th scope="row" class="muted"' + (agg.underlyingSummed ? ' title="' + esc(C.UNDERLYING_SUMMED) + '"' : '') + '>Underlying items among them' + (agg.underlyingSummed ? ' (summed day by day)' : '') + '</th><td class="num">' + intComma(k.uniqA) + '</td><td></td><td></td><td></td></tr>' +
       /* The paid release route's part of state origin, placements and items, where the route is known. */
-      (k.Ap ? '<tr><td class="muted">Of them, paid press releases through a distribution service (' + intComma(k.uniqAp || 0) + (k.uniqAp === 1 ? ' underlying item' : ' underlying items') + ')</td><td class="num">' + intComma(k.Ap) + '</td><td></td><td></td><td></td></tr>' : '') +
-      '<tr class="undetermined-row"><td>' + esc(UNDETERMINED_ROW) + '</td><td class="num">' + intComma((k.U || 0)) + '</td><td class="num"></td><td class="num">' + intComma((k.U || 0)) + '</td><td class="num"></td></tr>' +
-      '<tr><td>' + esc(clearerLabel("B", "Unchecked state sourcing")) + relayNote + '</td>' + relayCells + '</tr>' +
-      (relay.visible ? '<tr><td class="muted"' + (agg.underlyingSummed ? ' title="' + esc(C.UNDERLYING_SUMMED) + '"' : '') + '>Underlying items among them' + (agg.underlyingSummed ? ' (summed day by day)' : '') + '</td><td class="num">' + intComma(typeof k.uniqB === "number" ? k.uniqB : Math.max(0, (k.uniqAB || 0) - (k.uniqA || 0))) + '</td><td></td><td></td><td></td></tr>' : '') +
-      '<tr><td>' + esc(clearerLabel("pending", "Official Chinese sourcing, verification pending")) + '</td><td class="num">' + intComma(k.pending) + '</td><td class="num">' + intComma(k.pending) + '</td><td class="num"></td><td class="num"></td></tr>' +
-      '<tr><td>' + esc(clearerLabel("C", "Independent journalism")) + '</td><td class="num">' + intComma(k.C) + '</td><td class="num"></td><td class="num"></td><td class="num">' + intComma(rv.C) + '</td></tr>' +
-      '<tr><td>' + esc(clearerLabel("N", "Not relevant")) + '</td><td class="num">' + intComma(k.N) + '</td><td class="num"></td><td class="num"></td><td class="num">' + intComma(rv.N) + '</td></tr>' +
-      '<tr><td>Paywalled, unread and uncounted</td><td class="num">' + intComma(k.paywalled) + '</td><td colspan="3"></td></tr>' +
-      gateRows(k).map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td class="num">' + intComma(r[1]) + '</td><td colspan="3"></td></tr>'; }).join("") +
-      (relay.visible ? '<tr><td><strong>Passed the relevance gate</strong></td><td class="num"><strong>' + intComma(k.rel) + '</strong></td><td colspan="3"></td></tr>' : '') +
-      '<tr><td class="muted">Feed polls full with nothing seen before / estimated items missed' + (missedSince() ? ' (estimated since ' + esc(missedSince()) + ')' : '') + '</td><td class="num" colspan="4">' + k.sat + ' of ' + k.polls + ' / ' + (!missedSince() ? k.miss : !k.mpolls ? 'not estimated' : k.miss + (k.mpolls < k.polls ? ' over ' + k.mpolls + ' polls' : '')) + '</td></tr>' +
-      '</table>';
+      (k.Ap ? '<tr><th scope="row" class="muted">Of them, paid press releases through a distribution service (' + intComma(k.uniqAp || 0) + (k.uniqAp === 1 ? ' underlying item' : ' underlying items') + ')</th><td class="num">' + intComma(k.Ap) + '</td><td></td><td></td><td></td></tr>' : '') +
+      '<tr class="undetermined-row"><th scope="row">' + esc(UNDETERMINED_ROW) + '</th><td class="num">' + intComma((k.U || 0)) + '</td><td class="num"></td><td class="num">' + intComma((k.U || 0)) + '</td><td class="num"></td></tr>' +
+      '<tr><th scope="row">' + esc(clearerLabel("B", "Unchecked state sourcing")) + relayNote + '</th>' + relayCells + '</tr>' +
+      (relay.visible ? '<tr><th scope="row" class="muted"' + (agg.underlyingSummed ? ' title="' + esc(C.UNDERLYING_SUMMED) + '"' : '') + '>Underlying items among them' + (agg.underlyingSummed ? ' (summed day by day)' : '') + '</th><td class="num">' + intComma(typeof k.uniqB === "number" ? k.uniqB : Math.max(0, (k.uniqAB || 0) - (k.uniqA || 0))) + '</td><td></td><td></td><td></td></tr>' : '') +
+      '<tr><th scope="row">' + esc(clearerLabel("pending", "Official Chinese sourcing, verification pending")) + '</th><td class="num">' + intComma(k.pending) + '</td><td class="num">' + intComma(k.pending) + '</td><td class="num"></td><td class="num"></td></tr>' +
+      '<tr><th scope="row">' + esc(clearerLabel("C", "Independent journalism")) + '</th><td class="num">' + intComma(k.C) + '</td><td class="num"></td><td class="num"></td><td class="num">' + intComma(rv.C) + '</td></tr>' +
+      '<tr><th scope="row">' + esc(clearerLabel("N", "Not relevant")) + '</th><td class="num">' + intComma(k.N) + '</td><td class="num"></td><td class="num"></td><td class="num">' + intComma(rv.N) + '</td></tr>' +
+      '<tr><th scope="row">Paywalled, unread and uncounted</th><td class="num">' + intComma(k.paywalled) + '</td><td colspan="3"></td></tr>' +
+      gateRows(k).map(function (r) { return '<tr><th scope="row">' + esc(r[0]) + '</th><td class="num">' + intComma(r[1]) + '</td><td colspan="3"></td></tr>'; }).join("") +
+      (relay.visible ? '<tr><th scope="row"><strong>Passed the relevance gate</strong></th><td class="num"><strong>' + intComma(k.rel) + '</strong></td><td colspan="3"></td></tr>' : '') +
+      '<tr><th scope="row" class="muted">Feed polls full with nothing seen before / estimated items missed' + (missedSince() ? ' (estimated since ' + esc(missedSince()) + ')' : '') + '</th><td class="num" colspan="4">' + k.sat + ' of ' + k.polls + ' / ' + (!missedSince() ? k.miss : !k.mpolls ? 'not estimated' : k.miss + (k.mpolls < k.polls ? ' over ' + k.mpolls + ' polls' : '')) + '</td></tr>' +
+      '</tbody></table>';
     html += '<p class="panel-note">' + esc(gateSumText(k, relay, " (" + windowLabel() + ")", "Leaving out the underlying items rows" + (k.Ap ? " and the paid press release row" : "") + ", which are parts of the rows above them, and the feed polls row, ")) + '</p>';
     html += '<p class="panel-note">Placements count one for each outlet that ran a text; underlying items count the text once, however many outlets, days or countries ran it, under each label it carries.</p>';
     if (k.paywalled) html += '<p class="panel-note">Paywalled articles are never classified, so they are missing from every count above and from the share of China coverage. They remain in the share of monitored output denominator, which counts every item the monitored outlets published, so that share is a lower bound here.</p>';
     html += archiveCheckPanelLine(iso, name);
     var rts = (agg.routes || {})[iso] || {}, arr = (agg.arrivals || {})[iso] || {};
     if (routeList().length) {
-      html += '<h3>How state origin arrived, ' + esc(windowLabel()) + '</h3><table><tr><th>Route</th><th class="num">Articles</th></tr>' +
-        routeList().map(function (r) { return '<tr><td>' + esc(r.label) + '</td><td class="num">' + (rts[r.id] || 0) + '</td></tr>'; }).join("") + '</table>';
-      if (arrivalList().length) html += '<table><tr><th>Collected from</th><th class="num">Articles</th></tr>' +
-        arrivalList().map(function (r) { return '<tr><td>' + esc(r.label) + '</td><td class="num">' + (arr[r.id] || 0) + '</td></tr>'; }).join("") + '</table>';
+      html += '<h3>How state origin arrived, ' + esc(windowLabel()) + '</h3><table><thead><tr><th scope="col">Route</th><th scope="col" class="num">Articles</th></tr></thead><tbody>' +
+        routeList().map(function (r) { return '<tr><th scope="row">' + esc(r.label) + '</th><td class="num">' + (rts[r.id] || 0) + '</td></tr>'; }).join("") + '</tbody></table>';
+      if (arrivalList().length) html += '<table><thead><tr><th scope="col">Collected from</th><th scope="col" class="num">Articles</th></tr></thead><tbody>' +
+        arrivalList().map(function (r) { return '<tr><th scope="row">' + esc(r.label) + '</th><td class="num">' + (arr[r.id] || 0) + '</td></tr>'; }).join("") + '</tbody></table>';
     }
     var rs = entry.release_sections;
     if (rs && rs.outlets_active) {
@@ -2810,18 +2810,21 @@
     }
     languageNotes(entry).forEach(function (t) { html += '<p class="panel-note">' + esc(t) + '</p>'; });
     /* The outlet counts come from outlets.json, which counts every day to the export, not the window above. */
-    html += '<h3>Monitored outlets, all time to the last export</h3><table><tr><th>Outlet</th><th class="num">State origin</th><th class="num">Unchecked' + relayNote + '</th><th class="num">Pending</th><th class="num">Independent</th><th class="num">Paywalled</th><th>Feeds</th><th>Release section</th></tr>';
+    /* Eight columns are wider than the panel: the table scrolls sideways inside its own wrapper with the outlet
+       names pinned (syncWideTable), so the panel's text above and below it never moves sideways. */
+    html += '<h3>Monitored outlets, all time to the last export</h3><div class="m-table-wrap panel-table-wrap" data-table-label="' + esc("Monitored outlets in " + name + ", table") + '"><table class="panel-outlets"><thead><tr><th scope="col">Outlet</th><th scope="col" class="num">State origin</th><th scope="col" class="num">Unchecked' + relayNote + '</th><th scope="col" class="num">Pending</th><th scope="col" class="num">Independent</th><th scope="col" class="num">Paywalled</th><th scope="col">Feeds</th><th scope="col">Release section</th></tr></thead><tbody>';
     state.outlets.filter(function (o) { return o.country === iso; }).sort(function (a, b) { return (b.active - a.active) || a.name.localeCompare(b.name); }).forEach(function (o) {
       /* Health counts editorial feeds; release section feeds are listed in the title but never make an outlet look failing. */
       var editorial = o.feeds.filter(function (f) { return !f.kind || f.kind === "editorial"; });
       var okN = editorial.filter(function (f) { return f.ok; }).length;
       var feedCls = !o.active ? "muted" : (okN === editorial.length ? "ok" : (okN === 0 ? "fail" : "warn"));
-      html += '<tr><td>' + esc(o.name) + (o.active ? '' : ' <span class="badge">inactive</span>') + (C.collectorBadge(o.collector, relayRetiredOn()) ? ' <span class="badge" title="' + esc(C.collectorBadge(o.collector, relayRetiredOn()).title) + '">' + esc(C.collectorBadge(o.collector, relayRetiredOn()).label) + '</span>' : '') + stakeLines(o) + selectionLine(o) + '</td><td class="num">' + o.counts.A + '</td><td class="num">' + (relay.visible ? o.counts.B : '<span class="relay-state">' + esc(relay.measured ? "withheld" : "n/m") + '</span>') + '</td><td class="num">' + (o.counts.pending || 0) + '</td><td class="num">' + o.counts.C + '</td><td class="num">' + o.counts.paywalled + '</td><td class="' + feedCls + '" title="' + esc(o.inactive_reason || o.feeds.map(function (f) { return f.url + (f.kind && f.kind !== "editorial" ? " (" + f.kind + ")" : "") + (f.ok ? " ok" : " " + (f.last_error || "failing")); }).join("\n")) + '">' + (o.active ? okN + '/' + o.feeds.length : '') + '</td><td class="muted">' + esc(RELEASE_LABELS[o.release_sections || "not_searched"] || o.release_sections) + '</td></tr>';
+      html += '<tr><th scope="row">' + esc(o.name) + (o.active ? '' : ' <span class="badge">inactive</span>') + (C.collectorBadge(o.collector, relayRetiredOn()) ? ' <span class="badge" title="' + esc(C.collectorBadge(o.collector, relayRetiredOn()).title) + '">' + esc(C.collectorBadge(o.collector, relayRetiredOn()).label) + '</span>' : '') + stakeLines(o) + selectionLine(o) + '</th><td class="num">' + o.counts.A + '</td><td class="num">' + (relay.visible ? o.counts.B : '<span class="relay-state">' + esc(relay.measured ? "withheld" : "n/m") + '</span>') + '</td><td class="num">' + (o.counts.pending || 0) + '</td><td class="num">' + o.counts.C + '</td><td class="num">' + o.counts.paywalled + '</td><td class="' + feedCls + '" title="' + esc(o.inactive_reason || o.feeds.map(function (f) { return f.url + (f.kind && f.kind !== "editorial" ? " (" + f.kind + ")" : "") + (f.ok ? " ok" : " " + (f.last_error || "failing")); }).join("\n")) + '">' + (o.active ? okN + '/' + o.feeds.length : '') + '</td><td class="muted">' + esc(RELEASE_LABELS[o.release_sections || "not_searched"] || o.release_sections) + '</td></tr>';
     });
-    html += '</table>';
+    html += '</tbody></table></div>';
     html += stakeAbsenceNote(state.outlets.filter(function (o) { return o.country === iso; }));
     html += '<h3>State origin, unchecked state sourcing and unjudged candidates first, then the rest</h3><p class="muted">State placements, unchecked state sourcing, and pieces flagged for the model that still await its judgement (official Chinese sourcing, a weak signature, or a near copy of a credited state item), each with the sentence or match that flagged it. The unjudged candidates are listed for inspection only and are not a finding. Independent coverage follows.</p><div id="panel-articles"><p class="muted">Loading</p></div>';
     body.innerHTML = html;
+    keepTableRoles(body.querySelector(".panel-breakdown"));
     bindClose();
     var loadAllBtn = el("mini-load");
     if (loadAllBtn) loadAllBtn.addEventListener("click", function () { loadAllBtn.disabled = true; loadAllBtn.textContent = "Loading"; ensureAllMonths(); });
@@ -2829,6 +2832,17 @@
     loadArticles(iso);
   }
 
+  /* The breakdown's rows are laid out as a grid on a phone (style.css), and some browsers then stop treating it as a
+     table; the roles are written out so a screen reader still hears rows, column heads, row heads and cells. */
+  function keepTableRoles(table) {
+    if (!table || !table.querySelectorAll) return;
+    table.setAttribute("role", "table");
+    Array.prototype.forEach.call(table.querySelectorAll("thead, tbody"), function (g) { g.setAttribute("role", "rowgroup"); });
+    Array.prototype.forEach.call(table.querySelectorAll("tr"), function (r) { r.setAttribute("role", "row"); });
+    Array.prototype.forEach.call(table.querySelectorAll("th, td"), function (c) {
+      c.setAttribute("role", c.tagName === "TH" ? (c.getAttribute("scope") === "row" ? "rowheader" : "columnheader") : "cell");
+    });
+  }
   function bindClose() {
     var b = el("panel-close"); if (b) b.addEventListener("click", function () { selectCountry(null); });
     var l = el("panel-link"); if (l) l.addEventListener("click", function () { copyViewLink(l); });
@@ -3000,6 +3014,13 @@
     if (n && Math.abs(Math.round(n.getBoundingClientRect().width) - miniState.w) > 2) renderMini(miniState.iso, miniState.relay);
   });
 
+  /* The country panel lists its articles 20 at a time. The export holds a capped list per country, newest first
+     under each label (pipeline/export.py build_articles), so the line under it says it is not every counted article. */
+  var ARTICLE_PAGE = 20;
+  function articlesShownText(shown, total) {
+    var what = " It holds a fixed number of the country's articles, in the heading's order and newest first within each kind, so it samples the counts above rather than listing them all.";
+    return (shown >= total ? "All " + intComma(total) + " articles in this list are shown." : "Showing " + intComma(shown) + " of the " + intComma(total) + " articles in this list.") + what;
+  }
   function loadArticles(iso) {
     var target = el("panel-articles");
     var render = function (arts) {
@@ -3008,7 +3029,11 @@
       var outletName = {};
       state.outlets.forEach(function (o) { outletName[o.id] = o.name; });
       var relay = relayFor((state.latest.countries || {})[iso]);
-      target.innerHTML = arts.slice(0, 60).map(function (a) {
+      /* The list comes in pages, so a phone reader reaches the end of the panel: the timeline redraws the panel
+         on every step, so how many are open is kept per country rather than in the drawn list. */
+      if (state.articlesShown.iso !== iso) state.articlesShown = {iso: iso, n: ARTICLE_PAGE};
+      var shown = Math.min(arts.length, state.articlesShown.n);
+      var rows = arts.slice(0, shown).map(function (a) {
         var cat = a.human_category || a.category;
         var prov = a.provenance === "human" ? "human-reviewed" : (a.provenance === "rules" ? "rules" : "model only");
         /* Rule ids in the list are shown by the name of what the rule matches, the id in the tooltip; names can
@@ -3027,6 +3052,17 @@
           srcs + route + (a.evidence_quote ? '<p class="a-quote">' + escText(a.evidence_quote) + '</p>' : '') +
           (a.signatures && a.signatures.length ? '<div class="a-meta">Signatures: ' + escText(a.signatures.join(", ")) + '</div>' : '') + '</div>';
       }).join("");
+      var more = Math.min(ARTICLE_PAGE, arts.length - shown);
+      target.innerHTML = rows + (arts.length > ARTICLE_PAGE ? '<p class="panel-note pa-count" aria-live="polite">' + esc(articlesShownText(shown, arts.length)) + '</p>' : '') +
+        (more > 0 ? '<button type="button" class="pa-more" id="pa-more">Show ' + more + ' more</button>' : '');
+      var moreBtn = el("pa-more");
+      if (moreBtn) moreBtn.addEventListener("click", function () {
+        state.articlesShown = {iso: iso, n: shown + ARTICLE_PAGE};
+        render(arts);
+        /* The keyboard carries on from the first article just shown. */
+        var next = target.querySelectorAll(".article .a-title")[shown];
+        if (next && next.focus) { if (!next.hasAttribute("href")) next.setAttribute("tabindex", "-1"); next.focus(); }
+      });
     };
     /* Cache the request, not just the result, so re-renders while it is in flight (the timeline
        scrubber re-renders the panel on every step) reuse it instead of fetching again. */
@@ -3848,7 +3884,7 @@
               monthKeys: monthKeys, valueText: valueText, offScale: offScale, orderBarRows: orderBarRows, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
               pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, wideTableState: wideTableState, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote,
-              themeDayTotal: themeDayTotal, themeCurveSubject: themeCurveSubject}};
+              themeDayTotal: themeDayTotal, themeCurveSubject: themeCurveSubject, articlesShownText: articlesShownText, articlePage: ARTICLE_PAGE}};
   document.addEventListener("tracker:select", function (ev) {
     var d = (ev && ev.detail) || {};
     openView(d);
@@ -3945,7 +3981,8 @@
     mark();
   }
 
-  /* Wide tables (the theme grid, the leaning cross table, the measure tables, planted bylines, hosted travel).
+  /* Wide tables (the theme grid, the leaning cross table, the measure tables, planted bylines, hosted travel, the
+     country panel's monitored outlets).
      A table wider than its column scrolls sideways inside its wrapper. Pure: from the wrapper's scroll width,
      visible width and scroll position, whether it scrolls, whether it is scrolled away from its first column
      (the pinned row labels then carry a rule on their right) and whether its last column is in view (the

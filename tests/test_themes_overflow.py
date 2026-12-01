@@ -60,3 +60,45 @@ def test_wide_tables_pin_their_row_labels_and_take_the_focus():
     assert '["watchWideTables", watchWideTables]' in app
     sync = app[app.index("function syncWideTable("):app.index("function watchWideTables(")]
     assert 'setAttribute("tabindex", "0")' in sync and 'setAttribute("role", "region")' in sync and "wideTableLabel(wrap)" in sync
+
+
+def test_country_panel_tables_fit_the_panel_at_every_width():
+    """Country panel (site QA 2026-11-30): at phone width the breakdown squeezed its row labels to a word's width
+    and broke them mid-word ("Underly ing", "throug h a"), and the eight column outlets table made the whole panel
+    scroll sideways, text and all. Row labels are now row headers in the reading text's case; on a phone each
+    breakdown row stacks its label over its figures, with table roles kept for screen readers; the outlets table
+    scrolls inside its own wrapper with the outlet names pinned on the panel's ground."""
+    app = (DOCS / "app.js").read_text(encoding="utf-8")
+    css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    panel = app[app.index("  function renderPanel() {"):app.index("  function keepTableRoles(")]
+    assert '<table class="panel-breakdown"><thead><tr><td class="pb-corner"></td><th scope="col" class="num">All</th>' in panel
+    assert "<tr><td>" not in panel and "<tr><th>" not in panel, "every panel table row opens with a row header"
+    assert panel.count('<th scope="row"') >= 20
+    assert 'keepTableRoles(body.querySelector(".panel-breakdown"));' in panel
+    assert '<div class="m-table-wrap panel-table-wrap" data-table-label="\' + esc("Monitored outlets in " + name + ", table") + \'"><table class="panel-outlets"><thead>' in panel
+    assert "'</tbody></table></div>';" in panel
+    roles = app[app.index("  function keepTableRoles("):app.index("  function bindClose(")]
+    for role in ('"table"', '"rowgroup"', '"row"', '"rowheader"', '"columnheader"', '"cell"'):
+        assert role in roles, role
+    assert any("text-transform: none" in b for b in rules(css, 'aside#panel th[scope="row"]'))
+    assert any("var(--card-2)" in b and "background" in b for b in rules(css, "aside#panel .panel-table-wrap.scrolls tr > :first-child"))
+    assert any("min-width: 9rem" in b for b in rules(css, 'aside#panel .panel-outlets th[scope="row"]'))
+    phone = "\n".join(media_blocks(css, 375))
+    assert any(re.search(r"display:\s*grid", b) and "repeat(4, minmax(0, 1fr))" in b for b in rules(phone, "aside#panel .panel-breakdown tr"))
+    assert any("grid-column: 1 / -1" in b for b in rules(phone, 'aside#panel .panel-breakdown th[scope="row"]'))
+    assert any("display: none" in b for b in rules(phone, "aside#panel .panel-breakdown .pb-corner"))
+    assert any("min-width: 0" in b for b in rules(phone, "aside#panel .panel-table-wrap.scrolls .stake-note"))
+
+
+def test_country_panel_lists_its_articles_a_page_at_a_time():
+    """The panel's article list ran to 60 articles at once, about 17,000px on a phone, and cut the export's list
+    without saying so. It now shows 20, a button opens 20 more (the keyboard moves to the first one shown), the
+    number open is kept per country so a timeline step does not close them, and a line says how many of the
+    list are shown and that the list samples the counts rather than listing them all."""
+    app = (DOCS / "app.js").read_text(encoding="utf-8")
+    arts = app[app.index("  function loadArticles(iso) {"):app.index("  /* -------------------------------------------------------------- timeline */")]
+    assert "var ARTICLE_PAGE = 20;" in app and "arts.slice(0, 60)" not in arts
+    assert "if (state.articlesShown.iso !== iso) state.articlesShown = {iso: iso, n: ARTICLE_PAGE};" in arts
+    assert '<button type="button" class="pa-more" id="pa-more">Show \' + more + \' more</button>' in arts
+    assert "articlesShownText(shown, arts.length)" in arts and "next.focus();" in arts
+    assert "articlesShown: {}," in app

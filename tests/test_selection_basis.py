@@ -176,7 +176,8 @@ def test_site_wiring_and_smoke(tmp_path):
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
     app = (root / "docs" / "app.js").read_text(encoding="utf-8")
-    assert "stakeLines(o) + selectionLine(o) + '</td>" in app
+    # The selection line sits in the outlet's own cell, the row header of the panel's outlets table.
+    assert "stakeLines(o) + selectionLine(o) + '</th>" in app
     assert "C.selectionTop10Note(" in app and "C.chinaSelectedCountry(" in app
     content = (root / "docs" / "content.json").read_text(encoding="utf-8")
     assert "some of its monitored outlets were added for their China coverage rather than their reach" in content

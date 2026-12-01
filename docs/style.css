@@ -921,6 +921,36 @@ body.force-list #legend { display: none; }
   #bars .bar-row .bar-warn { grid-area: warn; }
 }
 
+/* Country panel tables (renderPanel). Row labels are row headers set in the reading text's own case, not in the
+   small capitals of the column heads, so a long label such as the fetch failed row reads at full size. On a
+   phone the breakdown stacks: each row's label takes the full width and its figures sit on a line under the
+   All, Rules, Model and Human heads, so no label is squeezed to a word's width and broken mid-word. The
+   monitored outlets table scrolls inside its own wrapper with the outlet names pinned on the panel's ground,
+   so the panel itself never scrolls sideways. */
+aside#panel th[scope="row"] { color: var(--bone); font-size: inherit; font-weight: 300; letter-spacing: normal; text-transform: none; overflow-wrap: break-word; }
+aside#panel th[scope="row"].muted { color: var(--ash); }
+/* Beside the map the breakdown's four figure columns take only the width their figures need and the labels the
+   rest; the feed polls line may wrap under its figures rather than widen all four. */
+aside#panel .panel-breakdown .num { width: 1%; padding-left: 0.3rem; }
+aside#panel .panel-breakdown thead th { letter-spacing: 0.08em; }
+aside#panel .panel-breakdown td[colspan="4"] { white-space: normal; }
+aside#panel .panel-table-wrap { margin: 0 0 1rem; }
+aside#panel .panel-table-wrap table { margin-bottom: 0; }
+aside#panel .panel-outlets th[scope="row"] { min-width: 9rem; }
+aside#panel .panel-table-wrap.scrolls tr > :first-child { background: var(--card-2); }
+aside#panel .pa-count { margin: 0.9rem 0 0.5rem; }
+aside#panel .pa-more { font-size: 0.82rem; }
+@media (max-width: 640px) {
+  aside#panel .panel-breakdown, aside#panel .panel-breakdown thead, aside#panel .panel-breakdown tbody { display: block; }
+  aside#panel .panel-breakdown tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0.3rem; padding: 0.4rem 0; border-bottom: 1px solid var(--rule); }
+  aside#panel .panel-breakdown th, aside#panel .panel-breakdown td { border-bottom: none; padding: 0.05rem 0.3rem; }
+  aside#panel .panel-breakdown th[scope="row"] { grid-column: 1 / -1; padding-bottom: 0.2rem; }
+  aside#panel .panel-breakdown .num { width: auto; }
+  aside#panel .panel-breakdown .pb-corner { display: none; }
+  aside#panel .panel-breakdown [colspan="3"] { grid-column: span 3; }
+  aside#panel .panel-breakdown [colspan="4"] { grid-column: span 4; }
+  aside#panel .panel-table-wrap.scrolls .stake-note { min-width: 0; }
+}
 /* Start here, spacing pass: one scale (8, 12, 16, 24, 32) and one content column. The intro, the category
    cards and the route cards share the card's full inner width and its left and right edges. On wide screens
    the intro runs in two text columns (about 65 to 72 characters each) whose gutter matches the card grid's,
