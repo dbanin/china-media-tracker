@@ -229,5 +229,18 @@
   assert(H.panelFocusAfter("mini-load", has(["panel-close"])) === "heading", "no time series: the heading");
   assert(H.panelFocusAfter("panel-close", has([])) === "heading", "Close leaves Select a country: the heading");
   assert(H.panelFocusAfter("", has(["panel-close", "mini"])) === "heading", "a jump button or article link without an id: the heading");
+  /* Start here route cards (site QA 2026-12-01): a card sets the Route select, and pressing the card of the route
+     in force goes back to every route; a route the select does not offer changes nothing. The page then moves to
+     the view on screen: the map, else the ranked list that replaces it on a phone or under View, Ranked list. A
+     hidden map cannot be scrolled to, so a card used to leave the page where it was. */
+  var opts = ["", "route:wire_credit", "route:distribution_stamp", "arrival:press_release_section"];
+  assert(H.routeCardValue("", "wire_credit", opts) === "route:wire_credit", "a card sets its route");
+  assert(H.routeCardValue("route:distribution_stamp", "wire_credit", opts) === "route:wire_credit", "a card replaces another route");
+  assert(H.routeCardValue("arrival:press_release_section", "wire_credit", opts) === "route:wire_credit", "a card replaces an arrival filter");
+  assert(H.routeCardValue("route:wire_credit", "wire_credit", opts) === "", "the card in force goes back to every route");
+  assert(H.routeCardValue("", "no_such_route", opts) === null && H.routeCardValue("", "wire_credit", []) === null, "an unknown route changes nothing");
+  assert(H.routeCardTarget(true, false) === "map-wrap" && H.routeCardTarget(true, true) === "map-wrap", "the map when it is shown");
+  assert(H.routeCardTarget(false, true) === "bars-wrap", "the ranked list on a phone or under View, Ranked list");
+  assert(H.routeCardTarget(false, false) === "map-card", "the map card when neither is shown");
   console.log("app smoke ok");
 })();

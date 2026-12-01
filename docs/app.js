@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "115";
+  var ASSET_VERSION = "116";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -1334,29 +1334,59 @@
     var routes = (state.content && state.content.routes) || {};
     wrap.innerHTML = ROUTE_CARD_ORDER.filter(function (id) { return routes[id]; }).map(function (id) {
       var r = routes[id];
-      return '<button type="button" class="sh-route-card" data-route-id="' + esc(id) + '">' +
+      return '<button type="button" class="sh-route-card" data-route-id="' + esc(id) + '" aria-pressed="false">' +
         '<span class="sh-route-name">' + esc(r.plain_name) + '</span>' +
         '<span class="sh-route-how">' + esc(r.how_it_arrives) + '</span>' +
-        '<span class="sh-route-line"><span class="sh-badge">Illustrative</span> ' + esc(r.illustrative_line) + '</span></button>';
+        '<span class="sh-route-line"><span class="sh-badge">Illustrative</span> ' + esc(r.illustrative_line) + '</span>' +
+        '<span class="sh-route-on">Now filtering the map and the ranked list</span></button>';
     }).join("");
     Array.prototype.forEach.call(wrap.querySelectorAll(".sh-route-card"), function (btn) {
-      btn.addEventListener("click", function () { selectRouteCard(btn.getAttribute("data-route-id")); });
+      btn.addEventListener("click", function (ev) { selectRouteCard(btn.getAttribute("data-route-id"), !!ev && ev.detail === 0); });
+    });
+    syncRouteCards();
+  }
+  /* The Route select's value after a route card is pressed, pure: the card's route, or every route ("")
+     when that route is the one already in force, so a second press undoes the first. options are the
+     select's values; null when the card names a route the select does not offer. */
+  function routeCardValue(current, id, options) {
+    var value = "route:" + id;
+    if ((options || []).indexOf(value) === -1) return null;
+    return current === value ? "" : value;
+  }
+  /* Which part of the map card shows the result, pure: the map when it is on screen, else the ranked list,
+     which takes its place at 720 pixels or less and under View, Ranked list; the card itself when neither is. */
+  function routeCardTarget(mapShown, listShown) {
+    return mapShown ? "map-wrap" : listShown ? "bars-wrap" : "map-card";
+  }
+  /* Marks the card of the route in force, so Start here says which route the map and the ranked list show;
+     run from syncMetric, so a link, the Route select and a change of measure keep the cards in step. */
+  function syncRouteCards() {
+    var on = state.measure === "a" && state.route && state.route.kind === "route" ? state.route.id : null;
+    Array.prototype.forEach.call(document.querySelectorAll("#sh-routes .sh-route-card"), function (b) {
+      var pressed = b.getAttribute("data-route-id") === on;
+      b.classList.toggle("active", pressed);
+      b.setAttribute("aria-pressed", pressed ? "true" : "false");
     });
   }
-  /* Selects the route in the existing Route of state origin select, exactly as choosing it there
-     would, then scrolls the map into view. */
-  function selectRouteCard(id) {
+  /* Selects the route in the existing Route of state origin select, exactly as choosing it there would
+     (pressing the card of the route in force goes back to every route), then brings the result into view.
+     The map is hidden on a phone and under View, Ranked list, and a hidden map cannot be scrolled to, so a
+     card used to change the ranked list far above without moving the page: the reader saw nothing happen.
+     The page now moves to whichever of the two is shown, whose heading names the route. From the keyboard
+     the focus goes with it, to the Route select, which names the route and can undo it. */
+  function selectRouteCard(id, fromKeyboard) {
     var sel = el("route");
     if (!sel) return;
-    var value = "route:" + id;
-    var found = Array.prototype.some.call(sel.options, function (o) { return o.value === value; });
-    if (!found) return;
+    var value = routeCardValue(sel.value, id, Array.prototype.map.call(sel.options, function (o) { return o.value; }));
+    if (value === null) return;
     /* Under another measure the select is disabled; choosing a route card switches to state origin, as choosing the route does. */
     sel.disabled = false;
     sel.value = value;
     sel.dispatchEvent(new Event("change"));
-    var wrap = el("map-wrap");
-    if (wrap && wrap.scrollIntoView) wrap.scrollIntoView({behavior: scrollBehavior(), block: "start"});
+    var shown = function (id) { var n = el(id); return !!(n && n.getClientRects().length); };
+    var target = el(routeCardTarget(shown("map-wrap"), shown("bars-wrap")));
+    if (target && target.scrollIntoView) target.scrollIntoView({behavior: scrollBehavior(), block: "start"});
+    if (fromKeyboard) focusQuietly(sel);
   }
   function renderStartHere() {
     var det = el("start-here");
@@ -3744,6 +3774,7 @@
     }
     var rn = el("route-note");
     if (rn) { rn.textContent = state.measure !== "a" ? "State origin only" : ""; rn.hidden = state.measure === "a"; }
+    syncRouteCards();
     syncPressed();
   }
   /* The map Window row, set from state without drawing anything. */
@@ -4013,7 +4044,8 @@
               monthKeys: monthKeys, valueText: valueText, offScale: offScale, orderBarRows: orderBarRows, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
               pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, wideTableState: wideTableState, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote,
-              themeDayTotal: themeDayTotal, themeCurveSubject: themeCurveSubject, loadStatusText: loadStatusText, loadText: LOAD_TEXT, loadSlowText: LOAD_SLOW_TEXT, articlesShownText: articlesShownText, articlePage: ARTICLE_PAGE, panelFocusAfter: panelFocusAfter}};
+              themeDayTotal: themeDayTotal, themeCurveSubject: themeCurveSubject, loadStatusText: loadStatusText, loadText: LOAD_TEXT, loadSlowText: LOAD_SLOW_TEXT, articlesShownText: articlesShownText, articlePage: ARTICLE_PAGE, panelFocusAfter: panelFocusAfter,
+              routeCardValue: routeCardValue, routeCardTarget: routeCardTarget}};
   document.addEventListener("tracker:select", function (ev) {
     var d = (ev && ev.detail) || {};
     openView(d);

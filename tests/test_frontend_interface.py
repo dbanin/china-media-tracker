@@ -420,3 +420,38 @@ def test_country_panel_notes_say_each_thing_once_and_keep_their_caveats():
     for t in ("Apart from the underlying items", "Paywalled articles are never read", "The articles behind the count"):
         line = next(l for l in app.splitlines() if t in l)
         assert "—" not in line and "–" not in line and not re.search(r"\b(we|We|our|Our)\b", line), t
+
+
+def test_start_here_route_cards_land_on_the_view_shown_and_say_which_is_on():
+    """Start here route cards (site QA 2026-12-01): a card set the route filter and scrolled to #map-wrap, which is
+    hidden on a phone and under View, Ranked list, so the page did not move and the reader saw nothing happen while
+    the ranked list far above changed. The card now moves the page to the view on screen (routeCardTarget in
+    tests/app_smoke.js), the card of the route in force is marked and pressing it again shows every route
+    (routeCardValue), the cards follow the Route select, links and the Measure row (syncRouteCards in syncMetric),
+    a line says what a card does, and from the keyboard the focus goes to the Route select."""
+    app = _app()
+    def fn(name):
+        m = re.search(r"\n  function %s\(.*?(?=\n  (?:function |var |/\*))" % re.escape(name), app, re.S)
+        assert m, name
+        return m.group(0)
+    sel = fn("selectRouteCard")
+    assert 'el("map-wrap")' not in sel and "routeCardTarget(shown(\"map-wrap\"), shown(\"bars-wrap\"))" in sel
+    assert "getClientRects().length" in sel and "scrollIntoView" in sel
+    assert "routeCardValue(sel.value, id" in sel and 'sel.dispatchEvent(new Event("change"));' in sel
+    assert "if (fromKeyboard) focusQuietly(sel);" in sel
+    cards = fn("renderRouteCards")
+    assert 'aria-pressed="false"' in cards and "ev.detail === 0" in cards and "syncRouteCards();" in cards
+    assert "Now filtering the map and the ranked list" in cards
+    sync = fn("syncRouteCards")
+    assert 'state.measure === "a"' in sync and 'state.route.kind === "route"' in sync and 'b.setAttribute("aria-pressed"' in sync
+    assert "syncRouteCards();" in fn("syncMetric")
+    html = (DOCS / "index.html").read_text(encoding="utf-8")
+    hint = "Select a route to show it alone on the map and the ranked list; select it again to show every route."
+    assert '<p class="sh-routes-hint">' + hint + "</p>" in html
+    assert html.index('class="sh-routes-label"') < html.index('class="sh-routes-hint"') < html.index('id="sh-routes"')
+    css = (DOCS / "style.css").read_text(encoding="utf-8")
+    assert ".start-here .sh-route-on { display: none; }" in css and ".start-here .sh-route-card.active .sh-route-on { display: block;" in css
+    added = sel + cards + sync + fn("routeCardValue") + fn("routeCardTarget") + hint
+    assert "\u2014" not in added and "\u2013" not in added
+    assert not re.search(r"\b(we|We|our|Our)\b", hint + "Now filtering the map and the ranked list")
+    assert "Category A" not in added and "Category B" not in added and "Category C" not in added
