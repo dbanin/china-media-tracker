@@ -258,6 +258,54 @@ def test_methodology_has_contents_that_reach_every_part():
     assert "@media (max-width: 1100px)" in narrow[:60] and "position: static;" in narrow[:600]
 
 
+def test_methodology_reads_in_short_paragraphs_and_keeps_every_rule():
+    """Site QA 2026-11-30 (clarity): the methodology's long parts are split so each paragraph carries one point
+    and opens with it (state origin leads with its defining property, unchecked state sourcing with its rule, the
+    provisional part with what provisional means), repetition is cut, and every rule, number and caveat stays.
+    Foreign state ownership stakes, and the grouping rule of placements and underlying items with its over and
+    under merging, each stay one paragraph, as a rule and its caveats are read together."""
+    html = _html()
+    defs = html[html.index('<div class="defs">'):html.index('<div id="measure-method"')]
+    paras = [re.sub(r"<[^>]+>", "", p) for p in re.findall(r"<p[^>]*>(.*?)</p>", defs, re.S)]
+    whole = ("Foreign state ownership stakes.", "Placements and underlying items.")
+    long = [p[:40] for p in paras if len(p) > 1400 and not p.startswith(whole)]
+    assert not long, long
+    assert sum(1 for p in paras if len(p) > 1200) <= 4
+    flat = re.sub(r"<[^>]+>", "", defs)
+    for part in ("the words are the state's, written by it or to its order, and the receiving publication did not substantively alter them",
+                 "Deciding to run a piece, or placing it on an opinion page, is not an alteration.",
+                 "The codebook, the model prompt and the data files call this unverified relay.",
+                 "a ministry spokesperson or Xinhua is the only authority for the fact",
+                 "A factual claim asserts a fact about events, numbers or actions: what happened, how many, who did what.",
+                 "That boundary is where classification error concentrates.",
+                 "Provisional means not checked yet, never checked and failed.",
+                 "relay_status in the CSV export", "stratified by language and, within each language, by the model's current category",
+                 "a rerun below 0.7 withholds the counts", "kept only as history and neither supports nor withholds any count",
+                 "would mix a measured quantity with an unmeasured one",
+                 "Since 22 October 2026 undetermined placements are in no count, share or denominator",
+                 "They never rejoin state origin", "marked not counted",
+                 "Values above the cap sit in the darkest, overflow step", "on 60 evenly spaced dates once the timeline passes 60 days",
+                 "a shade can stand for a different number from one week to the next",
+                 "a step too narrow to hold a whole number is left out rather than printed twice",
+                 "is kept but shown with a caution in the chart's table", "RT and Sputnik, stay under state",
+                 "so it describes the assessed outlets, not every outlet", "also gives the rate per outlet",
+                 "Until themes version 2026.09.4 only the first 800 characters", "should be checked by hand before a theme count is cited",
+                 "After each of the two, older articles are tagged newest first over several exports",
+                 "at most the 30 best ranked", "fewer than five outlets", "that share is a lower bound",
+                 "carries a warning on every figure shown for it",
+                 "so a sleeping laptop is never read as a decline", "except a random 2 percent kept permanently",
+                 "Chinese-language diaspora media is not counted", "Placement counts never move with it."):
+        assert part in flat, part
+    # The distinction paragraph no longer repeats the factual claim rule that the unchecked part states.
+    dist = re.search(r'<p id="m-distinction">(.*?)</p>', defs).group(1)
+    assert "position, policy, warning" not in dist and "classification error" in dist
+    # The undetermined route paragraph keeps the rule a reader needs together with its sentence on the study.
+    routes = re.search(r'<p id="m-routes">(.*?)</p>', defs).group(1)
+    assert routes.endswith("is undetermined and excluded from every category count.")
+    for t in (defs,):
+        assert not re.search("[\u2013\u2014]", t) and not re.search(r"Category [ABC]\b", t)
+
+
 def test_ranked_list_draws_its_bars_and_keeps_figures_whole():
     """The ranked list draws a bar for every value: the bar is a block on a track every row shares (as an inline
     span its width and height were ignored and the column stood empty). Only a value is a length; a zero draws
