@@ -102,6 +102,23 @@ def test_faq_and_country_notes_speak_in_the_first_person_singular():
     assert "neither do we" not in json.dumps(CONTENT)
 
 
+def test_map_and_chart_captions_avoid_the_first_person_and_keep_their_caveats():
+    caps = CONTENT["captions"]
+    for key, t in caps.items():
+        assert not re.search(r"\b(we|We|our|Our|us)\b", t), key
+    ranked = caps["ranked_list"]
+    for part in ("never as 0", "not how much state media a country has", "22 October 2026",
+                 "keyword lists do not cover yet", "rather than their reach", "less certain, not that the country is worse"):
+        assert part in ranked, part
+    timeline = caps["map_timeline_caption"]
+    for part in ("changes only the map", "cut short, not quiet", "up to 22 October 2026", "classification rules",
+                 "which articles enter the count", "still waiting to be redone"):
+        assert part in timeline, part
+    assert "not a person's reading" in caps["theme_counter_intro"] and "before repeating it" in caps["theme_counter_intro"]
+    lean = caps["leaning_chart_note"]
+    assert "cited, named source" in lean and "never guessed" in lean and "not the whole registry" in lean
+
+
 def test_not_about_china_matches_the_codebook():
     d = CONTENT["categories"]["not_relevant"]["definition"]
     assert "nothing to do with China" not in d and "full output" not in d
