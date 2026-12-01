@@ -178,3 +178,33 @@ def test_map_card_puts_the_timeline_under_the_map():
     assert ".map-card > main > aside#panel { grid-column: 2; grid-row: 1 / -1; }" in tail
     assert "body.force-list #legend { display: none; }" in tail
     assert re.search(r"@media \(max-width: 720px\) \{\s*#legend \{ display: none; \}", tail)
+
+
+def test_address_bar_carries_the_view_and_section_links_land():
+    """Links to a view (site QA 2026-11-30): every change of country, measure, basis, window, day, distribution,
+    route or mode writes the view into the address with replaceState (never pushState), once the view a link
+    asked for has been opened; the deploy self heal keeps it across its reload; the country panel has a Copy link
+    button; and a link to a section the page draws from its data (#faq, #examples) scrolls there once the section
+    is shown, unless the reader moved first. The pure helpers are checked in tests/app_smoke.js."""
+    app = _app()
+    def fn(name):
+        m = re.search(r"\n  function %s\(.*?(?=\n  (?:function |var |/\*))" % re.escape(name), app, re.S)
+        assert m, name
+        return m.group(0)
+    for name in ("selectCountry", "setDay", "setDistribution", "openView"):
+        assert "writeUrl();" in fn(name), name
+    controls = fn("bindControls")
+    assert controls.count("writeUrl();") >= 3  # Measure and Basis, Window, Mode
+    write = fn("writeUrl")
+    assert "if (!urlReady) return;" in write and "history.replaceState(" in write and "setTimeout(" in write
+    assert "pushState" not in app
+    heal = fn("healReload")
+    assert 'mergeQuery(location.search, ["v", "s"], d.query)' in heal
+    apply = fn("applyUrlView")
+    assert "urlReady = true;" in apply and apply.index("urlReady = true;") < apply.index("openView(d);")
+    assert "C.BASES.indexOf(q.basis)" in apply and "routeList().concat(arrivalList())" in apply
+    assert "!readerMoved" in apply
+    assert '["applyUrlView", applyUrlView], ["landOnHash", landOnHash]' in app
+    assert 'id="panel-link"' in fn("renderPanel") and "copyViewLink(l)" in fn("bindClose")
+    land = fn("landOnHash")
+    assert "MutationObserver" in land and 'attributeFilter: ["hidden"]' in land and "readerMoved" in land and "LAND_WAIT_MS" in land

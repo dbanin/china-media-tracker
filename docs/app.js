@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "98";
+  var ASSET_VERSION = "99";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -328,7 +328,8 @@
       window.sessionStorage.setItem(HEAL_KEY, JSON.stringify(tried.concat([d.key])));
       if ((healTried() || []).indexOf(d.key) === -1) return false;
       healing = true;
-      location.replace(location.pathname + "?" + d.query + location.hash);
+      /* The view the address carries (?country= and the rest) survives the reload; only v and s are replaced. */
+      location.replace(location.pathname + "?" + mergeQuery(location.search, ["v", "s"], d.query) + location.hash);
       return true;
     } catch (e) { return false; }
   }
@@ -2506,6 +2507,7 @@
     renderPanel();
     if (toBoth) renderFindings();
     state._revealed = state.selected ? revealPanel(false) : false;
+    writeUrl();
   }
   /* On a small screen the panel sits below the map and every row of the ranked list, thousands of pixels
      down, so a country opened from above it would change nothing in view. When the panel's top is below
@@ -2721,7 +2723,7 @@
     var entry = (state.latest.countries || {})[iso];
     var name = iso.indexOf("name:") === 0 ? iso.slice(5) : (state.names[iso] || iso);
     var agg = currentAgg();
-    var html = '<button class="close" id="panel-close">Close</button><h2>' + esc(name) + '</h2>';
+    var html = '<button class="close" id="panel-close">Close</button><button type="button" class="close panel-link" id="panel-link" title="Copies a link that opens this country with the measure, basis, window, day and filters now chosen">Copy link</button><h2>' + esc(name) + '</h2>';
     if (!entry) { html += '<p class="muted">No monitored outlets in ' + esc(name) + '. This is absence of data, not absence of content. To add coverage, add an outlet with a working feed to sources/outlets.yaml, or record the reason in sources/gaps.yaml.</p>'; body.innerHTML = html; bindClose(); return; }
     if (entry.coverage === "gap") { html += '<p class="warn">Coverage gap: ' + esc(entry.gap_reason) + '</p>'; body.innerHTML = html; bindClose(); return; }
     countryWarnings(entry, agg).forEach(function (w) { html += '<p class="warn">Warning: ' + esc(w) + '</p>'; });
@@ -2800,7 +2802,10 @@
     loadArticles(iso);
   }
 
-  function bindClose() { var b = el("panel-close"); if (b) b.addEventListener("click", function () { selectCountry(null); }); }
+  function bindClose() {
+    var b = el("panel-close"); if (b) b.addEventListener("click", function () { selectCountry(null); });
+    var l = el("panel-link"); if (l) l.addEventListener("click", function () { copyViewLink(l); });
+  }
 
   /* The country's daily series, drawn at the size it is shown rather than stretched from a fixed box, so its
      text reads at its set size: day ticks along the bottom, a few whole number ticks up the side under a label
@@ -3052,6 +3057,7 @@
     el("scrub").value = i;
     state.endDate = tlDays[i];
     updateDateLabel();
+    writeUrl();
     /* A day whose window reaches before the loaded months is drawn when they arrive. */
     if (demandMonths(state.endDate, state.windowDays)) return;
     renderMap();
@@ -3433,6 +3439,7 @@
     function applyMetric() {
       syncMetric();
       renderMap(); renderSpark(); renderThemes(); renderLeaning(); if (state.selected) renderPanel();
+      writeUrl();
     }
     Array.prototype.forEach.call(document.querySelectorAll("[data-basis-group] button"), function (b) {
       b.setAttribute("data-title", b.title || "");
@@ -3465,6 +3472,7 @@
     /* The Window toggle is repeated above the map and above the ranked list, like Basis. */
     function applyWindow(v) {
       syncWindow(v);
+      writeUrl();
       if (demandMonths(state.endDate, state.windowDays)) return;
       renderMap(); if (state.selected) renderPanel();
     }
@@ -3474,8 +3482,8 @@
     Array.prototype.forEach.call(el("mode").querySelectorAll("button"), function (b) {
       b.addEventListener("click", function () {
         state.mode = b.getAttribute("data-mode");
-        Array.prototype.forEach.call(el("mode").querySelectorAll("button"), function (x) { x.classList.toggle("active", x === b); });
-        syncPressed();
+        syncMode();
+        writeUrl();
         renderMap(); renderThemes(); renderLeaning(); if (state.selected) renderPanel();
       });
     });
@@ -3553,8 +3561,160 @@
       b.classList.toggle("active", b.getAttribute("data-distribution") === state.distribution);
       b.setAttribute("aria-pressed", b.getAttribute("data-distribution") === state.distribution ? "true" : "false");
     });
+    writeUrl();
     if (quiet) return;
     renderMap(); renderSpark(); renderThemes(); renderLeaning(); renderPanel(); renderFindings();
+  }
+
+  /* ------------------------------------------------------------ links to a view
+     The address bar carries the map's view, so a link copied, bookmarked or sent opens on the same figures:
+     ?country=ITA&day=2026-11-20&window=7&measure=b&basis=per_outlet&distribution=country&route=route:wire_credit&mode=reviewed.
+     A setting at its default is left out, and so is the last complete day, so a link without a day follows
+     the newest data. A value the page does not know is ignored, never guessed at. The address is replaced,
+     not pushed, so Back still leaves the page instead of stepping through every click. Any other parameter
+     (the deploy self heal's v and s) and the #section are kept as they are. */
+  var VIEW_KEYS = ["country", "day", "window", "measure", "basis", "distribution", "route", "mode"];
+  var VIEW_DEFAULTS = {window: "30", measure: "a", basis: "count", distribution: "both", mode: "all"};
+  function decodePart(s) { try { return decodeURIComponent(String(s).replace(/\+/g, " ")); } catch (e) { return ""; } }
+  /* The query string as [key, value] pairs, decoded, in order; pure (no URLSearchParams, for jsc). */
+  function queryPairs(search) {
+    return String(search || "").replace(/^\?/, "").split("&").filter(Boolean).map(function (p) {
+      var i = p.indexOf("=");
+      return i === -1 ? [decodePart(p), ""] : [decodePart(p.slice(0, i)), decodePart(p.slice(i + 1))];
+    });
+  }
+  /* The view a query string asks for, raw: {country, day, ...} for the VIEW_KEYS present; the last one wins. */
+  function parseViewQuery(search) {
+    var out = {};
+    queryPairs(search).forEach(function (kv) { if (VIEW_KEYS.indexOf(kv[0]) !== -1 && kv[1] !== "") out[kv[0]] = kv[1]; });
+    return out;
+  }
+  /* The query string (no "?") for a view {country, day, lastDay, window, measure, basis, distribution, route, mode},
+     defaults and the last complete day left out. */
+  function viewQuery(v) {
+    v = v || {};
+    var vals = {country: v.country || "", day: v.day && v.day !== v.lastDay ? v.day : "", window: v.window === undefined || v.window === null ? "" : String(v.window),
+                measure: v.measure || "", basis: v.basis || "", distribution: v.distribution || "", route: v.route || "", mode: v.mode || ""};
+    return VIEW_KEYS.filter(function (k) { return vals[k] && vals[k] !== VIEW_DEFAULTS[k]; })
+      .map(function (k) { return k + "=" + encodeURIComponent(vals[k]).replace(/%3A/g, ":"); }).join("&");
+  }
+  /* search without the parameters named in drop, followed by add (a query string, no "?"); no "?" either. */
+  function mergeQuery(search, drop, add) {
+    var kept = String(search || "").replace(/^\?/, "").split("&").filter(function (p) {
+      return p && (drop || []).indexOf(decodePart(p.split("=")[0])) === -1;
+    });
+    return kept.concat(add ? [add] : []).join("&");
+  }
+  var urlReady = false, urlTimer = null;
+  function currentViewQuery() {
+    return viewQuery({country: state.selected, day: state.endDate, lastDay: tlDays.length ? tlDays[tlDays.length - 1] : null, window: state.windowDays,
+                      measure: state.measure, basis: state.basis, distribution: state.distribution,
+                      route: routeActive() ? state.route.kind + ":" + state.route.id : "", mode: state.mode});
+  }
+  /* The page's address for the current view, with or without the #section. */
+  function viewUrl(withHash) {
+    var q = mergeQuery(location.search, VIEW_KEYS, currentViewQuery());
+    return location.pathname + (q ? "?" + q : "") + (withHash ? location.hash : "");
+  }
+  /* Puts the current view in the address bar, once the view a link asked for has been opened. Play and a
+     dragged scrubber change the day many times a second, so the write waits for a pause. */
+  function writeUrl() {
+    if (!urlReady) return;
+    clearTimeout(urlTimer);
+    urlTimer = setTimeout(function () {
+      try {
+        if (!window.history || !history.replaceState) return;
+        var next = viewUrl(true);
+        if (next !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", next);
+      } catch (e) { /* a sandboxed or file:// page keeps its address */ }
+    }, 200);
+  }
+  /* Opens the view the address asks for, after the first render; a link that names a country brings it into view. */
+  function applyUrlView() {
+    var q = {};
+    try { q = parseViewQuery(location.search); } catch (e) { q = {}; }
+    var d = {}, any = false;
+    var iso = q.country ? String(q.country).toUpperCase() : "";
+    if (/^[A-Z]{3}$/.test(iso) && ((state.latest.countries || {})[iso] || state.names[iso])) d.iso = iso;
+    if (q.day && /^\d{4}-\d{2}-\d{2}$/.test(q.day)) d.day = q.day;
+    var v = viewFields({measure: q.measure, window: q.window, distribution: q.distribution});
+    if (v.measure) d.measure = v.measure;
+    if (v.window !== null) d.window = v.window;
+    if (v.distribution) d.distribution = v.distribution;
+    if (q.basis && C.BASES.indexOf(q.basis) !== -1) { state.basis = q.basis; any = true; }
+    if (q.mode === "all" || q.mode === "reviewed") { state.mode = q.mode; syncMode(); any = true; }
+    var known = routeList().concat(arrivalList()).filter(function (r) { return r.kind + ":" + r.id === q.route; })[0];
+    if (known && (!d.measure || d.measure === "a")) {
+      state.route = {kind: known.kind, id: known.id}; state.measure = "a"; any = true;
+      if (state.basis === "share_of_output") state.basis = "count";
+    }
+    if (any) syncMetric();
+    urlReady = true;
+    /* Opening a country the Distribution toggle hides switches it back to Both, but a reader who opened the
+       country first and then changed the toggle kept the country open: such a link sets the toggle last. */
+    var distLast = d.iso && d.distribution && !C.distributionKeeps(d.distribution, d.iso) ? d.distribution : null;
+    if (distLast) delete d.distribution;
+    if (any || d.iso || d.day || d.measure || d.window !== undefined || d.distribution || distLast) {
+      openView(d);
+      /* openView waits for months not loaded yet when the window needs them; the toggle then waits too. */
+      if (distLast) { if (state.monthsLoading) state.monthsLoading.then(function () { setDistribution(distLast); }); else setDistribution(distLast); }
+      if (d.iso && !location.hash && !readerMoved) revealView(d.iso);
+    }
+    /* A link with a value the page does not know is tidied to the view actually shown. */
+    if (Object.keys(q).length) writeUrl();
+  }
+  /* A link to a section the page draws from its data (#faq, #examples, #copies-map, #start-here) used to open
+     at the top of the page: the browser looks for the section while the page starts, finds it hidden, and
+     gives up. Once the page is drawn, and for up to LAND_WAIT_MS while a section that loads its own data is
+     still hidden, the section is scrolled to, unless the reader has scrolled, clicked or pressed a key first. */
+  var LAND_WAIT_MS = 10000, READER_MOVES = ["wheel", "touchstart", "keydown", "mousedown"], readerMoved = false;
+  /* Listened for from the start, so a reader who scrolls while the data loads is never pulled back. */
+  function onReaderMove() { readerMoved = true; }
+  if (typeof window.addEventListener === "function") READER_MOVES.forEach(function (ev) { window.addEventListener(ev, onReaderMove, {capture: true, passive: true}); });
+  function landOnHash() {
+    var m = /^#([A-Za-z][\w-]*)$/.exec(location.hash || "");
+    var target = m && document.getElementById(m[1]);
+    if (!target || !target.scrollIntoView) return;
+    var obs = null, timer = null;
+    function finish() { if (obs) obs.disconnect(); clearTimeout(timer); }
+    function shown() { return !target.hidden && !(target.closest && target.closest("[hidden]")); }
+    function go() {
+      if (readerMoved) { finish(); return true; }
+      if (!shown()) return false;
+      target.scrollIntoView({behavior: "auto", block: "start"});
+      finish();
+      return true;
+    }
+    if (go() || !window.MutationObserver) return;
+    obs = new MutationObserver(go);
+    for (var n = target; n && n !== document.body; n = n.parentNode) obs.observe(n, {attributes: true, attributeFilter: ["hidden"]});
+    timer = setTimeout(finish, LAND_WAIT_MS);
+  }
+  /* The Mode row, set from state without drawing anything. */
+  function syncMode() {
+    Array.prototype.forEach.call(el("mode").querySelectorAll("button"), function (x) { x.classList.toggle("active", x.getAttribute("data-mode") === state.mode); });
+    syncPressed();
+  }
+  /* Brings an opened country into view: in one column the panel sits below the map and the list, so the
+     panel is scrolled to; otherwise the map card, which the panel sits beside. */
+  function revealView(iso) {
+    if (iso && window.matchMedia && window.matchMedia("(max-width: 1100px)").matches) { revealPanel(true); return; }
+    var card = el("map-card");
+    if (card && card.scrollIntoView) card.scrollIntoView({behavior: scrollBehavior(), block: "start"});
+  }
+  /* The link the panel's Copy link button copies: the current view, without the #section the reader last
+     jumped to, so it opens on the country. */
+  function copyViewLink(btn) {
+    var url = location.origin + viewUrl(false);
+    function done(text) { btn.textContent = text; setTimeout(function () { if (btn.isConnected !== false) btn.textContent = "Copy link"; }, 2500); }
+    writeUrl();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () { done("Link copied"); }, function () { done("Copy it from the address bar"); });
+        return;
+      }
+    } catch (e) { /* falls through */ }
+    done("Copy it from the address bar");
   }
 
   /* The public hook other scripts open a country and a day with (docs/m_spikes.js does, for an unusual
@@ -3593,6 +3753,7 @@
     if (d.iso) selectCountry(String(d.iso));
     else if (end === null) renderMap();
     renderSpark(); renderThemes(); renderLeaning(); renderPanel(); renderFindings();
+    writeUrl();
     return state.endDate;
   }
   function dayIndex(day) {
@@ -3616,17 +3777,14 @@
   }
   window.TrackerApp = {selectCountry: selectCountry, setDay: openDay, open: openView,
     /* Pure helpers, for tests/app_smoke.js. */
-    helpers: {searchEntry: searchEntry, rankCountryMatches: rankCountryMatches, staleLines: staleLines, quietLines: quietLines, viewFields: viewFields,
+    helpers: {searchEntry: searchEntry, parseViewQuery: parseViewQuery, viewQuery: viewQuery, mergeQuery: mergeQuery, rankCountryMatches: rankCountryMatches, staleLines: staleLines, quietLines: quietLines, viewFields: viewFields,
               monthKeys: monthKeys, valueText: valueText, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
               pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote, findingsItemsLine: findingsItemsLine}};
   document.addEventListener("tracker:select", function (ev) {
     var d = (ev && ev.detail) || {};
     openView(d);
-    /* In one column the panel sits below the map and the list, so the country is brought into view there. */
-    if (d.iso && window.matchMedia && window.matchMedia("(max-width: 1100px)").matches) { revealPanel(true); return; }
-    var card = el("map-card");
-    if (card && card.scrollIntoView) card.scrollIntoView({behavior: scrollBehavior(), block: "start"});
+    revealView(d.iso);
   });
 
   /* The preliminary figures banner (in the page notes above the footer, for now). index.html carries its default text, so it shows
@@ -3705,7 +3863,7 @@
         ["renderMethod", renderMethod], ["renderTechnicalNotes", renderTechnicalNotes], ["renderArchiveCheck", renderArchiveCheck], ["renderFindings", renderFindings],
         ["renderStartHere", renderStartHere], ["renderExamples", renderExamples], ["renderPlanted", renderPlanted], ["measures", renderMeasures], ["copiesMap", mountCopiesMap],
         ["renderFaq", renderFaq], ["renderCta", renderCta], ["renderLoadFailures", renderLoadFailures], ["renderStaleNotice", renderStaleNotice],
-        ["renderHeaderCount", renderHeaderCount], ["syncNav", syncNav]
+        ["renderHeaderCount", renderHeaderCount], ["syncNav", syncNav], ["applyUrlView", applyUrlView], ["landOnHash", landOnHash]
       ];
       var failed = [];
       steps.forEach(function (step) {

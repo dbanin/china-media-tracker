@@ -226,6 +226,7 @@ aside#panel { grid-column: 2; grid-row: 1 / span 4; }
 
 aside#panel { border-left: 1px solid var(--rule); padding: 1.4rem 1.8rem 2.4rem 1.8rem; background: var(--ink-2); overflow-y: auto; max-height: calc(100vh - 8rem); position: sticky; top: 0; }
 aside#panel .close { float: right; }
+aside#panel .panel-link { margin-right: 0.5rem; }
 aside#panel h2 { font-size: 2.1rem; }
 aside#panel table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin-bottom: 1rem; }
 aside#panel th, aside#panel td { text-align: left; padding: 0.35rem 0.3rem; border-bottom: 1px solid var(--rule); vertical-align: top; }

@@ -122,5 +122,22 @@
   var nh = H.navHidden(["#map-card", "#copies-map", "#themes", "#nowhere", "javascript:alert(1)", "", "#method"], function (id) { return !!shownIds[id]; });
   assert(nh.join(",") === "false,true,false,true,true,true,false", "nav links follow their sections: " + nh);
   assert(H.navHidden(null, function () { return true; }).length === 0, "no links, nothing to do");
+  /* Links to a view (site QA 2026-11-30): the address carries the map's view, defaults and the last complete
+     day left out, and a link read back gives the same fields; other parameters and the deploy heal's v and s survive. */
+  var vq = H.viewQuery({country: "ITA", day: "2026-11-20", lastDay: "2026-11-29", window: 7, measure: "b", basis: "per_outlet",
+                        distribution: "country", route: "", mode: "reviewed"});
+  assert(vq === "country=ITA&day=2026-11-20&window=7&measure=b&basis=per_outlet&distribution=country&mode=reviewed", "view query: " + vq);
+  assert(H.viewQuery({country: null, day: "2026-11-29", lastDay: "2026-11-29", window: 30, measure: "a", basis: "count", distribution: "both", route: "", mode: "all"}) === "",
+    "the default view on the last complete day is the bare address");
+  assert(H.viewQuery({window: "all", route: "route:wire_credit"}) === "window=all&route=route:wire_credit", "Total and a route: " + H.viewQuery({window: "all", route: "route:wire_credit"}));
+  var pv = H.parseViewQuery("?" + vq + "&foo=1&country=");
+  assert(pv.country === "ITA" && pv.day === "2026-11-20" && pv.window === "7" && pv.measure === "b" && pv.basis === "per_outlet" &&
+         pv.distribution === "country" && pv.mode === "reviewed" && !("foo" in pv), "view query read back: " + JSON.stringify(pv));
+  assert(H.parseViewQuery("?route=route%3Awire_credit").route === "route:wire_credit", "an encoded route is decoded");
+  assert(Object.keys(H.parseViewQuery("")).length === 0 && Object.keys(H.parseViewQuery("?%E0%A4%A=1")).length === 0, "nothing, or a broken escape, asks for nothing");
+  var vk = ["country", "day", "window", "measure", "basis", "distribution", "route", "mode"];
+  assert(H.mergeQuery("?v=98&country=ITA&window=7", vk, "country=AUS") === "v=98&country=AUS", "the view is replaced, v kept: " + H.mergeQuery("?v=98&country=ITA&window=7", vk, "country=AUS"));
+  assert(H.mergeQuery("?v=98&s=20&country=ITA&window=7", ["v", "s"], "v=99") === "country=ITA&window=7&v=99", "the self heal keeps the view");
+  assert(H.mergeQuery("", vk, "") === "" && H.mergeQuery("?v=98", vk, "") === "v=98", "nothing to add");
   console.log("app smoke ok");
 })();
