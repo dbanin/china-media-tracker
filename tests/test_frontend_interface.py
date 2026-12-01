@@ -156,3 +156,25 @@ def test_article_sources_read_as_names_not_rule_ids():
     line = app[app.index("Chinese sources carried: ") - 200:app.index("Chinese sources carried: ") + 400]
     assert "C.sourceNames(a.sources)" in line and 'Matched by the rule ' in line and '.join("; ")' in line
     assert "a.sources.join(" not in app
+
+
+def test_map_card_puts_the_timeline_under_the_map():
+    """The timeline drives the map, so it sits straight under the map (before the color key) and Play stays on
+    screen with it; the timeline's notes follow the key, and the key hides whenever the map does."""
+    html = _html()
+    main = html[html.index("<main>"):html.index("</main>")]
+    wrap = main[main.index('<div id="map-wrap">'):main.index('<div id="bars-wrap">')]
+    assert 'id="legend"' not in wrap and 'id="map"' in wrap
+    order = [main.index(s) for s in ('<div id="map-wrap">', '<div id="timeline"', '<div id="legend"></div>',
+                                     'id="timeline-notes"', 'id="tl-hint"', '<aside id="panel">')]
+    assert order == sorted(order), order
+    tl = main[main.index('<div id="timeline"'):main.index('<div id="legend"></div>')]
+    assert 'id="play"' in tl and 'id="scrub"' in tl and 'id="tl-hint"' not in tl
+    css = (DOCS / "style.css").read_text(encoding="utf-8")
+    tail = css[css.index("/* The map card reads top to bottom"):]
+    assert "grid-template-rows: auto auto auto auto 1fr" in tail
+    assert ".map-card > main > #timeline { grid-column: 1; grid-row: 2; }" in tail
+    assert ".map-card > main > #legend { grid-column: 1; grid-row: 3;" in tail
+    assert ".map-card > main > aside#panel { grid-column: 2; grid-row: 1 / -1; }" in tail
+    assert "body.force-list #legend { display: none; }" in tail
+    assert re.search(r"@media \(max-width: 720px\) \{\s*#legend \{ display: none; \}", tail)

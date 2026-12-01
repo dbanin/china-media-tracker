@@ -811,6 +811,30 @@ aside#panel h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--gold); ou
 .ac-table .ac-country { display: block; color: var(--ash); font-size: 0.74rem; }
 .ac-table .ac-total td { color: var(--bone); border-bottom: 0; }
 @media (max-width: 640px) { .archive-check { padding-left: 0.8rem; } .ac-table { font-size: 0.8rem; } .ac-table th { letter-spacing: 0.06em; } .ac-table th, .ac-table td { padding: 0.3rem 0.25rem; } }
+/* The map card reads top to bottom: map, timeline, the map's color key, then the timeline's notes. The timeline
+   drives the map, so Play and the day scrubber sit straight under it rather than below the key. The panel spans
+   every row and the last row takes up any height it adds, so no gap opens between the map, timeline and key. */
+.map-card > main { grid-template-rows: auto auto auto auto 1fr; }
+.map-card > main > #map-wrap, .map-card > main > #bars-wrap { grid-column: 1; grid-row: 1; }
+.map-card > main > #timeline { grid-column: 1; grid-row: 2; }
+.map-card > main > #legend { grid-column: 1; grid-row: 3; border-top: 1px solid var(--rule); padding: var(--s3) var(--s4); }
+.map-card > main > #timeline-notes { grid-column: 1; grid-row: 4; border-top: 1px solid var(--rule); padding: var(--s3) var(--s4); }
+.map-card > main > aside#panel { grid-column: 2; grid-row: 1 / -1; }
+#timeline-notes .tl-hint { margin-top: 0; }
+#timeline-notes:has(.tl-hint:empty) { display: none; }
+/* The key belongs to the map: it hides whenever the map does (ranked list view, a phone, a map that failed). */
+body.force-list #legend { display: none; }
+@media (max-width: 720px) {
+  #legend { display: none; }
+  body.force-map:not(.map-failed) #legend { display: grid; }
+}
+@media (max-width: 1100px) {
+  .map-card > main > aside#panel { grid-column: 1; grid-row: 5; }
+}
+@media (max-width: 640px) {
+  .map-card > main > #legend, .map-card > main > #timeline-notes { padding-left: var(--s2); padding-right: var(--s2); }
+}
+
 /* Start here, spacing pass: one scale (8, 12, 16, 24, 32) and one content column. The intro, the category
    cards and the route cards share the card's full inner width and its left and right edges. On wide screens
    the intro runs in two text columns (about 65 to 72 characters each) whose gutter matches the card grid's,
