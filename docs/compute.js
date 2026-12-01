@@ -863,6 +863,42 @@
                pending: "Official Chinese sourcing, verification pending", U: "Undetermined: who wrote or commissioned it could not be settled"};
   function nameOf(code) { return NAMES[code] || code; }
 
+  /* An article's "sources" list holds names: the sources the model listed, and the names the export gives
+     the trigger rules that sent it to the model (pipeline/export.py TRIGGER_NAMES). Triggers added in ruleset
+     2026.10.1 have no name there yet, so the export passes their bare rule ids ("chinese_state_body_en",
+     "mofa_spokesperson_more"), which read as code. Each known id, and its language variants (_en, _it, ...,
+     _other, _more), gets the plain name of what the rule matches (pipeline/signatures.yaml); an unknown value is
+     kept as it is. Names repeated after the mapping are listed once, and each keeps the rule ids behind it. */
+  var SOURCE_RULE_NAMES = {
+    cites_xinhua: "Xinhua", cites_cgtn: "CGTN", cites_global_times: "Global Times", cites_china_daily: "China Daily",
+    cites_cctv: "CCTV", cites_peoples_daily: "People's Daily", cites_china_media_group: "China Media Group or China News Service",
+    cites_state_media: "Chinese state media", state_media_reported: "Chinese state media, as reported",
+    mofa_spokesperson: "Foreign ministry spokesperson", chinese_embassy_quoted: "Chinese embassy",
+    named_chinese_official_spokesperson: "Named Chinese official spokesperson",
+    chinese_state_body: "Chinese ministry or state body", chinese_police_statement: "Chinese police statement",
+    chinese_official_attribution: "Chinese authorities, no body named"
+  };
+  var SOURCE_RULE_ID = /^[a-z]+(?:_[a-z]+)+$/, SOURCE_RULE_VARIANT = /_(?:en|it|fr|es|pt|de|other|more)$/;
+  function sourceRuleName(s) {
+    s = String(s === null || s === undefined ? "" : s).trim();
+    if (!SOURCE_RULE_ID.test(s)) return null;
+    if (Object.prototype.hasOwnProperty.call(SOURCE_RULE_NAMES, s)) return SOURCE_RULE_NAMES[s];
+    var base = s.replace(SOURCE_RULE_VARIANT, "");
+    return base !== s && Object.prototype.hasOwnProperty.call(SOURCE_RULE_NAMES, base) ? SOURCE_RULE_NAMES[base] : null;
+  }
+  function sourceNames(list) {
+    var out = [], at = {};
+    (Array.isArray(list) ? list : []).forEach(function (s) {
+      var raw = String(s === null || s === undefined ? "" : s).trim();
+      if (!raw) return;
+      var named = sourceRuleName(raw), name = named || raw;
+      if (!Object.prototype.hasOwnProperty.call(at, name)) { at[name] = out.length; out.push({name: name, rules: []}); }
+      var e = out[at[name]];
+      if (named && e.rules.indexOf(raw) === -1) e.rules.push(raw);
+    });
+    return out;
+  }
+
   function citation(accessDate, author) {
     return (author || "China State Media Tracker project") + ". China State Media Tracker: daily counts of Chinese state-origin and state-sourced news content by country. " +
       "Accessed " + accessDate + ".";
@@ -1556,7 +1592,7 @@
           metricValue: metricValue, routeCount: routeCount, fillClass: fillClass, scaleCap: scaleCap, relayStatus: relayStatus,
           formatValue: formatValue, percentile: percentile, themeScaleCap: themeScaleCap, themeGridRows: themeGridRows, CAP_UPDATE_NOTE: CAP_UPDATE_NOTE,
           KEY_STEPS: KEY_STEPS, MEASURE_NAMES: MEASURE_NAMES, BASIS_NAMES: BASIS_NAMES, metricParts: metricParts, lowerFirst: lowerFirst, PROPER_OPENERS: PROPER_OPENERS, WHOLE_UNIT: WHOLE_UNIT, keyUnit: keyUnit,
-          stepEdges: stepEdges, roundSig: roundSig, formatKeyNumber: formatKeyNumber, keyIndex: keyIndex, keyTiers: keyTiers, toCSV: toCSV, rankCountries: rankCountries, citation: citation, NAMES: NAMES, nameOf: nameOf,
+          stepEdges: stepEdges, roundSig: roundSig, formatKeyNumber: formatKeyNumber, keyIndex: keyIndex, keyTiers: keyTiers, toCSV: toCSV, rankCountries: rankCountries, citation: citation, NAMES: NAMES, nameOf: nameOf, sourceNames: sourceNames,
           fillFindingsTemplate: fillFindingsTemplate, findingsCarrierClause: findingsCarrierClause, findingsRouteSentence: findingsRouteSentence, carrierTooltipLine: carrierTooltipLine, routeTooltipLine: routeTooltipLine, wholeWordSnippet: wholeWordSnippet, translateLinks: translateLinks, contentRouteName: contentRouteName, ROUTE_FALLBACK_LABELS: ROUTE_FALLBACK_LABELS, withRouteFallbacks: withRouteFallbacks, themesChangeMarks: themesChangeMarks, themeCross: themeCross, THEME_CROSS_MIN_N: THEME_CROSS_MIN_N, themesRetagNote: themesRetagNote, planted: planted,
           stakeNotes: stakeNotes, stakeDate: stakeDate, STAKE_CAVEAT: STAKE_CAVEAT, leaningSourceWeak: leaningSourceWeak, leaningSourceKind: leaningSourceKind, leaningSources: leaningSources, leaningSourcesSentence: leaningSourcesSentence, leaningWeakCaveat: leaningWeakCaveat, isUsRater: isUsRater,
           collectorBadge: collectorBadge, relayOutletsSummary: relayOutletsSummary, relayCollectorNotes: relayCollectorNotes,

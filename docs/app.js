@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "96";
+  var ASSET_VERSION = "97";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -2979,7 +2979,12 @@
       target.innerHTML = arts.slice(0, 60).map(function (a) {
         var cat = a.human_category || a.category;
         var prov = a.provenance === "human" ? "human-reviewed" : (a.provenance === "rules" ? "rules" : "model only");
-        var srcs = (a.sources && a.sources.length) ? '<div class="a-meta">Chinese sources carried: ' + escText(a.sources.join(", ")) + '</div>' : '';
+        /* Rule ids in the list are shown by the name of what the rule matches, the id in the tooltip; names can
+           carry a comma ("Chinese state media, as reported"), so they are set apart by semicolons. */
+        var named = C.sourceNames(a.sources);
+        var srcs = named.length ? '<div class="a-meta">Chinese sources carried: ' + named.map(function (s) {
+          return s.rules.length ? '<span title="' + esc("Matched by the rule " + s.rules.join(", ")) + '">' + escText(s.name) + '</span>' : escText(s.name);
+        }).join("; ") + '</div>' : '';
         var catLabel = cat === "B" && relay.provisional ? "Unchecked state sourcing (provisional)" : cat === "B" && !relay.publishable ? "Sourcing judgement, " + (relay.measured ? "withheld" : "not settled") : cat === "U" ? "Undetermined, not counted" : cat === "S" ? "State-owned issuer, held apart" : cat === "H" ? "SAR government issuer, held apart" : C.nameOf(cat);
         var route = cat === "A" && a.route ? '<div class="a-meta">Route: ' + esc(routeLabel({kind: "route", id: a.route})) + (a.arrival && a.arrival !== "editorial_feed" ? '; collected from ' + esc(lowerLabel(routeLabel({kind: "arrival", id: a.arrival}))) : '') + '</div>' : '';
         var href = safeUrl(a.url);

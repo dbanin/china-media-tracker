@@ -145,3 +145,14 @@ def test_findings_box_names_both_distributions_and_stale_notice():
     app = _app()
     assert '" (both distributions)"' in app
     assert '["renderStaleNotice", renderStaleNotice]' in app and "function staleLines(meta, gens, now, nameOf)" in app
+
+
+def test_article_sources_read_as_names_not_rule_ids():
+    """The article list names each Chinese source: trigger rule ids the export passes bare (ruleset 2026.10.1
+    triggers have no name in pipeline/export.py yet) go through C.sourceNames (checked in
+    tests/frontend_smoke.js), with the id kept in a tooltip, and the names are set apart by semicolons
+    because some carry a comma."""
+    app = _app()
+    line = app[app.index("Chinese sources carried: ") - 200:app.index("Chinese sources carried: ") + 400]
+    assert "C.sourceNames(a.sources)" in line and 'Matched by the rule ' in line and '.join("; ")' in line
+    assert "a.sources.join(" not in app

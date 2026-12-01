@@ -872,5 +872,14 @@ assert(/41,200 of 98,095 relevant articles/.test(rn) && /Leaving the Belt and Ro
 assert(/so Chinese overcapacity and dumping is undercounted/.test(C.themesRetagNote({version: "v", complete: false, relevant: 3, current: 0, added: ["overcapacity"]}, rl)), "retag note: one theme");
 assert(C.themesRetagNote({version: "v", complete: true, relevant: 3, current: 3}, rl) === "" && C.themesRetagNote(null, rl) === "" && C.themesRetagNote({complete: false, relevant: 0}, rl) === "", "retag note: empty when complete or unknown");
 assert(!/–|—/.test(rn), "retag note: no dashes");
+/* Article sources: the trigger rule ids the export passes bare read as the name of what the rule matches. */
+var sn = C.sourceNames(["Xinhua", "chinese_state_body_en", "chinese_state_body_more", "mofa_spokesperson_more", "Foreign ministry spokesperson",
+  "chinese_official_attribution_es", "cites_state_media_more", "chinese_embassy_quoted_more", "chinese_police_statement", "authorities", "", null, "Xinhua"]);
+assert(sn.map(function (s) { return s.name; }).join("|") === "Xinhua|Chinese ministry or state body|Foreign ministry spokesperson|Chinese authorities, no body named|Chinese state media|Chinese embassy|Chinese police statement|authorities",
+  "source names: " + JSON.stringify(sn));
+assert(sn[1].rules.join(",") === "chinese_state_body_en,chinese_state_body_more" && sn[0].rules.length === 0 && sn[2].rules.join(",") === "mofa_spokesperson_more", "source names keep the rule ids behind them: " + JSON.stringify(sn));
+assert(C.sourceNames(["unknown_rule_xx", "state_media_reported_fr"]).map(function (s) { return s.name; }).join("|") === "unknown_rule_xx|Chinese state media, as reported", "an unknown id is kept, a known variant is named");
+assert(C.sourceNames(null).length === 0 && C.sourceNames([]).length === 0, "no sources");
+assert(!Object.keys(sn).some(function (k) { return /[\u2013\u2014]/.test(sn[k].name); }), "source names: no dashes");
 console.log("frontend smoke ok");
 
