@@ -4,6 +4,19 @@ Changes to the ruleset, the relevance gate, the model prompt, the data schema,
 the collectors, the measures and the site are recorded here with what each
 altered, so that a change in historical numbers can be traced.
 
+## Site clarity, layout and fixes (2026-12-01)
+
+No version changes; site assets 96 to 116. Twenty one site changes, each checked by a separate reviewer against the
+one before it (tests, the site at desktop and phone width, and the house rules). Clarity: What we found, the captions,
+the FAQ, the country panel, the reports and the on page methodology are shorter, with every fact and caveat kept and
+pinned by tests; article cards name Chinese sources instead of rule ids. Layout: the timeline sits under the map, the
+methodology has its own contents, wide tables keep their row labels on a phone, the country panel fits a phone,
+keyboard focus stays in place, the map card says when it is loading or out of date, and the propaganda calendar reads
+at a glance. Fixes: the ranked list draws its bars again and names countries off the color scale instead of printing
+0, the theme timeline follows the Distribution toggle, the Start here route cards work on phones, links for N. Cyprus
+and Somaliland reopen, and the color scales are computed about ten times faster. The address now carries the map view,
+with a Copy link button. Expected effect on the data: none.
+
 ## Site published when it lags the branch (2026-11-27)
 
 No version changes. A run picks the export stage when the site data is 12 hours old. It read that age from the branch
