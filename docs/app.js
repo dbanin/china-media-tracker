@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "111";
+  var ASSET_VERSION = "112";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -84,7 +84,7 @@
       state.monthsLoading = null;
       state.loadFailures = (state.loadFailures || []).concat(failed);
       state.scaleCache = {}; themeCapCache = {}; state._allTime = null;
-      try { renderLoadFailures(); renderStaleNotice(); } catch (e) { console.error(e); }
+      try { renderLoadFailures(); renderStaleNotice(); renderLoadStatus(); } catch (e) { console.error(e); }
       try { rerenderAll(); } catch (e) { console.error("render after loading the daily files failed", e); }
     });
     return state.monthsLoading;
@@ -112,6 +112,7 @@
      and the one thing the reader must not be shown is an empty dataset that looks like a measured one:
      the list of what is missing goes into the data notice (in the page notes above the footer, for now). */
   function loadAll() {
+    watchSlowLoad();
     var failed = [];
     function soft(url, fallback) {
       return getJSON(url).catch(function (e) { console.error(e); failed.push(url); return fallback; });
@@ -176,6 +177,55 @@
       + (failed.length === 1 ? "it reads" : "them reads") + " as zero and this page is incomplete: " + failed.join(", ")
       + ". Reload the page, or check whether the last export ran.";
     n.classList.remove("hidden");
+  }
+
+  /* The map card's status line (p#load-status, under the map's controls). The page loads several data files before
+     it can draw anything, so until they arrive the line says the figures are loading and the card is marked busy,
+     its controls dimmed, instead of showing an empty map that looks like a finished one. Once the page is drawn the
+     line goes away, unless something went wrong: a data file that did not arrive, a part of the page that could not
+     be drawn, or data that is out of date or from mixed exports. Then it says so in a sentence where the reader is
+     looking and points to the full account in Notes on these figures, which stays at the foot of the page (the owner's
+     placement). Outlets the input watch finds quiet are a standing note about some countries, not a page that failed,
+     so they stay in the notes alone. */
+  var LOAD_TEXT = "Loading the latest figures. The map, the ranked list and the country panel fill in once they arrive.";
+  var LOAD_SLOW_TEXT = "Still loading the latest figures. The page reads several large data files before it can draw anything, so a slow connection can take a while.";
+  var LOAD_SLOW_MS = 12000;
+  function loadStatusText(o) {
+    o = o || {};
+    var out = [];
+    if (o.loadError) out.push("The data could not be loaded, so the map, the ranked list and every figure on this page are empty.");
+    else if (o.failed > 0) out.push(plural(o.failed, "data file") + " could not be loaded, so every figure drawn from " + (o.failed === 1 ? "it reads" : "them reads") +
+      " as zero and this page is incomplete.");
+    if (o.drawFailed > 0) out.push("Part of the page could not be drawn.");
+    if (o.stale) out.push("The data may be out of date, or its files come from different exports.");
+    return out.join(" ");
+  }
+  function renderLoadStatus() {
+    var card = el("map-card"), box = el("load-status"), txt = el("load-status-text");
+    if (card) card.removeAttribute("aria-busy");
+    if (renderLoadStatus.slow) { clearTimeout(renderLoadStatus.slow); renderLoadStatus.slow = null; }
+    if (!box || !txt) return;
+    var text = loadStatusText({loadError: !!state.loadError, failed: (state.loadFailures || []).length, drawFailed: state.drawFailures || 0,
+      stale: staleLines(state.meta, state.generations, Date.now(), countryName).length > quietLines(state.meta && state.meta.input_watch, countryName).length});
+    box.classList.remove("is-loading");
+    box.classList.toggle("is-problem", !!text);
+    box.hidden = !text;
+    txt.textContent = text ? text + " " : "";
+    if (text) {
+      var a = document.createElement("a");
+      a.href = "#page-notes";
+      a.textContent = "Details in Notes on these figures";
+      txt.appendChild(a);
+    }
+  }
+  /* A load that runs long says so, once, so a reader on a slow connection does not take the empty card for a broken one. */
+  function watchSlowLoad() {
+    var box = el("load-status"), txt = el("load-status-text");
+    if (!box || !txt || typeof setTimeout !== "function") return;
+    renderLoadStatus.slow = setTimeout(function () {
+      renderLoadStatus.slow = null;
+      if (box.classList.contains("is-loading")) txt.textContent = LOAD_SLOW_TEXT;
+    }, LOAD_SLOW_MS);
   }
 
   /* A page whose data is old, or assembled from different exports, says so beside the data notice. Built
@@ -3884,7 +3934,7 @@
               monthKeys: monthKeys, valueText: valueText, offScale: offScale, orderBarRows: orderBarRows, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
               pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, wideTableState: wideTableState, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote,
-              themeDayTotal: themeDayTotal, themeCurveSubject: themeCurveSubject, articlesShownText: articlesShownText, articlePage: ARTICLE_PAGE}};
+              themeDayTotal: themeDayTotal, themeCurveSubject: themeCurveSubject, loadStatusText: loadStatusText, loadText: LOAD_TEXT, loadSlowText: LOAD_SLOW_TEXT, articlesShownText: articlesShownText, articlePage: ARTICLE_PAGE}};
   document.addEventListener("tracker:select", function (ev) {
     var d = (ev && ev.detail) || {};
     openView(d);
@@ -4070,6 +4120,8 @@
       steps.forEach(function (step) {
         try { step[1](); } catch (e) { console.error(step[0] + " failed", e); failed.push(step[0] + (e && e.message ? " (" + e.message + ")" : "")); }
       });
+      state.drawFailures = failed.length;
+      try { renderLoadStatus(); } catch (e) { console.error("renderLoadStatus failed", e); }
       if (failed.length) {
         var n = el("data-notice");
         if (n) {
@@ -4081,6 +4133,8 @@
       console.error("data load failed", e);
       el("data-notice").textContent = "Data could not be loaded: " + (e && e.message ? e.message : e);
       el("data-notice").classList.remove("hidden");
+      state.loadError = true;
+      try { renderLoadStatus(); } catch (e1) { console.error("renderLoadStatus failed", e1); }
       /* Draw what can be drawn from empty state. Nothing here binds a listener: the controls are
          bound only in the success path, so a failure can never attach them twice. */
       try { setupMap(); renderMap(); renderThemes(); renderLeaning(); renderPanel(); renderMethod(); } catch (e2) { console.error("fallback render failed", e2); }

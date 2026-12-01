@@ -951,6 +951,24 @@ aside#panel .pa-more { font-size: 0.82rem; }
   aside#panel .panel-breakdown [colspan="4"] { grid-column: span 4; }
   aside#panel .panel-table-wrap.scrolls .stake-note { min-width: 0; }
 }
+/* Load status (app.js renderLoadStatus): one line between the map's controls and the map, inside the card's frame.
+   While the data loads the card is marked busy and its controls are dimmed, since they do nothing yet; the line
+   carries a slow gold pulse. Afterwards it is shown only for a problem, with a gold rule on its left. */
+.map-card > .load-status { display: flex; align-items: baseline; gap: var(--s1) 12px; margin: 0; padding: var(--s2) var(--s4);
+  background: var(--card); border: 1px solid var(--rule); border-top: none; box-shadow: var(--shadow);
+  color: var(--bone-soft); font-size: 0.92rem; line-height: 1.5; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+.map-card > .load-status[hidden] { display: none; }
+.map-card > .load-status .ls-mark { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); align-self: center; }
+.map-card > .load-status.is-loading .ls-mark { animation: ls-pulse 1.6s ease-in-out infinite; }
+.map-card > .load-status.is-problem { color: var(--bone); border-left: 2px solid var(--gold); }
+.map-card > .load-status.is-problem .ls-mark { display: none; }
+@keyframes ls-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .map-card > .load-status.is-loading .ls-mark { animation: none; opacity: 0.8; } }
+.map-card[aria-busy="true"] > .controls .segment, .map-card[aria-busy="true"] > .controls select,
+.map-card[aria-busy="true"] > main .segment, .map-card[aria-busy="true"] > main .csearch,
+.map-card[aria-busy="true"] > main .tl-row { opacity: 0.45; pointer-events: none; }
+@media (max-width: 640px) { .map-card > .load-status { padding: var(--s2); font-size: 0.88rem; } }
+
 /* Start here, spacing pass: one scale (8, 12, 16, 24, 32) and one content column. The intro, the category
    cards and the route cards share the card's full inner width and its left and right edges. On wide screens
    the intro runs in two text columns (about 65 to 72 characters each) whose gutter matches the card grid's,

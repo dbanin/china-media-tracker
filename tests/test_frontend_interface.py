@@ -326,3 +326,35 @@ def test_ranked_list_draws_its_bars_and_keeps_figures_whole():
     assert "#bars .bar-row .items { display: block;" in tail
     assert ".sr-only { position: absolute; width: 1px; height: 1px;" in tail
     assert re.search(r'@media \(max-width: 560px\) \{\s*#bars \.bar-row, #bars\.per1000 \.bar-row \{ grid-template-columns: minmax\(0, 1fr\) auto 1\.2rem; grid-template-areas: "name num warn" "bar bar \.";', tail)
+
+
+def test_map_card_says_it_is_loading_and_points_to_problems():
+    """While the data files load, the map card says so under its controls and is marked busy, its controls dimmed,
+    instead of an empty map that looks finished (site QA 2026-11-30). Once drawn the line goes away, unless a file
+    did not arrive, part of the page could not be drawn, or the data is out of date; then it says so and links to
+    Notes on these figures, which stays at the foot of the page."""
+    html, app, css = _html(), _app(), (DOCS / "style.css").read_text(encoding="utf-8")
+    card = html[html.index('<section id="map-card"'):html.index("</section>", html.index('<section id="map-card"'))]
+    assert card.startswith('<section id="map-card" class="map-card" aria-label="Map" aria-busy="true">')
+    status = re.search(r'<p id="load-status" class="load-status is-loading" role="status">(.*?)</p>', card)
+    assert status, "the load status line sits in the map card"
+    assert card.index('<div class="controls">') < card.index('id="load-status"') < card.index("<main>")
+    assert '<span id="load-status-text">Loading the latest figures. The map, the ranked list and the country panel fill in once they arrive.</span>' in status.group(1)
+    assert '<span class="ls-mark" aria-hidden="true"></span>' in status.group(1)
+    # Without JavaScript the line would say loading for ever: it is hidden, and a note says what still reads.
+    assert '<noscript><style>#load-status { display: none; }</style></noscript>' in html[:html.index("</head>")]
+    assert re.search(r'<noscript><p class="load-status is-problem">[^<]*JavaScript[^<]*methodology below reads without it\.</p></noscript>', card)
+    body = app[app.index("function renderLoadStatus"):app.index("function watchSlowLoad")]
+    assert 'card.removeAttribute("aria-busy")' in body and 'a.href = "#page-notes"' in body and "box.hidden = !text" in body
+    assert "quietLines(state.meta && state.meta.input_watch, countryName).length" in body, "quiet outlets alone never raise the line"
+    load = app[app.index("  function loadAll() {"):app.index("  function loadAll() {") + 80]
+    assert "watchSlowLoad();" in load, "the slow load line is armed when loading starts"
+    init = app[app.index("  function init() {"):]
+    assert init.count("renderLoadStatus()") == 2 and "state.loadError = true;" in init and "state.drawFailures = failed.length;" in init
+    months = app[app.index("function ensureAllMonths"):app.index("function ensureAllMonths") + 1200]
+    assert "renderLoadStatus();" in months, "a month that fails later is reported too"
+    assert '.map-card[aria-busy="true"] > .controls .segment' in css and "pointer-events: none" in css
+    assert "@media (prefers-reduced-motion: reduce) { .map-card > .load-status.is-loading .ls-mark { animation: none;" in css
+    assert ".map-card > .load-status[hidden] { display: none; }" in css
+    added = status.group(0) + css[css.index("/* Load status"):] + body
+    assert "\u2014" not in added and "\u2013" not in added

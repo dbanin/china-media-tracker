@@ -204,5 +204,19 @@
   assert(/^Showing 20 of the 80 articles in this list\. /.test(part) && /^All 80 articles in this list are shown\. /.test(whole), "shown of total: " + part + " | " + whole);
   assert([part, whole].every(function (t) { return /fixed number/.test(t) && /newest first/.test(t) && /rather than listing them all\.$/.test(t); }), "the list says it samples the counts: " + part);
   assert(H.articlesShownText(1200, 1500).indexOf("1,200 of the 1,500") > 0, "thousands separators");
+  /* The map card's load status line (site QA 2026-11-30): loading text until the data arrives, then nothing when the
+     page is whole, or one sentence per problem, never the quiet outlet notes, which stay in Notes on these figures. */
+  assert(H.loadStatusText({}) === "" && H.loadStatusText(null) === "", "a whole page needs no status line");
+  assert(H.loadStatusText({failed: 1}) === "1 data file could not be loaded, so every figure drawn from it reads as zero and this page is incomplete.", "one file: " + H.loadStatusText({failed: 1}));
+  assert(/^3 data files could not be loaded, so every figure drawn from them reads as zero/.test(H.loadStatusText({failed: 3})), "three files: " + H.loadStatusText({failed: 3}));
+  assert(/^The data could not be loaded, so the map, the ranked list and every figure on this page are empty\.$/.test(H.loadStatusText({loadError: true, failed: 2})), "a failed load is said once, not as missing files too");
+  assert(H.loadStatusText({drawFailed: 2}) === "Part of the page could not be drawn.", "a part that failed to draw");
+  assert(H.loadStatusText({stale: true}) === "The data may be out of date, or its files come from different exports.", "stale or mixed exports");
+  var allThree = H.loadStatusText({failed: 1, drawFailed: 1, stale: true});
+  assert(allThree.indexOf("1 data file could not be loaded") === 0 && allThree.indexOf("could not be drawn") > 0 && /different exports\.$/.test(allThree), "every problem, in order: " + allThree);
+  assert(/^Loading the latest figures\./.test(H.loadText) && /^Still loading the latest figures\./.test(H.loadSlowText) && /slow connection/.test(H.loadSlowText), "the loading lines");
+  [H.loadText, H.loadSlowText, allThree, H.loadStatusText({loadError: true})].forEach(function (t) {
+    assert(!/[\u2013\u2014]/.test(t) && !/\b(we|our)\b/i.test(t), "no dashes or first person: " + t);
+  });
   console.log("app smoke ok");
 })();
