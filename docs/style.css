@@ -875,6 +875,26 @@ body.force-list #legend { display: none; }
   .map-card > main > #legend, .map-card > main > #timeline-notes { padding-left: var(--s2); padding-right: var(--s2); }
 }
 
+/* Wide tables (app.js syncWideTable). A table wider than its column scrolls sideways inside its wrapper. While it
+   does, the right edge fades until the last column is in view, the first column of the theme grid, the leaning
+   cross table and the measure tables (the country, outlet or term each row is about) stays pinned so every row
+   can still be read, and a hairline marks the pinned column once the rest has moved under it. The wrapper then
+   takes the keyboard focus; the fade lifts while it has it, so the focus ring is drawn whole. */
+.m-table-wrap.scrolls, .pl-table-wrap.scrolls { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.m-table-wrap.scrolls.at-end, .pl-table-wrap.scrolls.at-end,
+.th-grid-wrap.scrolls:focus-visible, .m-table-wrap.scrolls:focus-visible, .pl-table-wrap.scrolls:focus-visible { -webkit-mask-image: none; mask-image: none; }
+.th-grid-wrap:focus-visible, .m-table-wrap:focus-visible, .pl-table-wrap:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.th-grid-wrap.scrolls tr > :first-child, .m-table-wrap.scrolls tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--card); }
+/* The theme grid spaces its cells 2px apart; the pinned cell's own ground covers those gaps so nothing shows through. */
+.th-grid-wrap.scrolls .th-grid tr > :first-child { box-shadow: -2px 0 0 var(--card), 0 -2px 0 var(--card), 0 2px 0 var(--card), 2px 0 0 var(--card); }
+.th-grid-wrap.scrolls.scrolled .th-grid tr > :first-child { box-shadow: -2px 0 0 var(--card), 0 -2px 0 var(--card), 0 2px 0 var(--card), 2px 0 0 var(--card), 3px 0 0 var(--rule-strong); }
+/* A collapsed table draws its borders and shadows apart from a pinned cell, so the hairline is the cell's own. */
+.th-grid-wrap.scrolls.scrolled tr > :first-child::after, .m-table-wrap.scrolls.scrolled tr > :first-child::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: var(--rule-strong); }
+.th-grid-wrap.scrolls.scrolled .th-grid tr > :first-child::after { content: none; }
+@media (max-width: 640px) {
+  /* On a phone the pinned labels wrap onto two lines rather than take half the width. */
+  .th-grid-wrap.scrolls tbody th:first-child, .m-table-wrap.scrolls tbody tr > :first-child { white-space: normal; min-width: 6.5rem; width: 8.5rem; max-width: 8.5rem; }
+}
 /* Start here, spacing pass: one scale (8, 12, 16, 24, 32) and one content column. The intro, the category
    cards and the route cards share the card's full inner width and its left and right edges. On wide screens
    the intro runs in two text columns (about 65 to 72 characters each) whose gutter matches the card grid's,

@@ -6,7 +6,7 @@
   var CITATION_AUTHOR = "Daniel Banin";
   /* Matches the index.html query string on style.css, compute.js and app.js. content.json is not
      linked from the page, so it carries its own copy of the same number here. */
-  var ASSET_VERSION = "103";
+  var ASSET_VERSION = "104";
   /* The newest meta.schema_version this code knows how to read. The orchestrator bumps it together with
      pipeline.config.SCHEMA_VERSION (tests/test_deploy_self_heal_2026_10_23.py holds the two equal). */
   var KNOWN_SCHEMA = 22;
@@ -2427,13 +2427,10 @@
       '. ' + esc(C.CAP_UPDATE_NOTE) + esc(partialScaleNote()) + ' The ' + perDay.length + ' days ending ' + esc(state.themeEnd || "") + ' (day of the month across the top). The Window column counts ' + esc(themeWindowLabel()) + '. Switch to Whole world to compare countries.</span>';
   }
 
-  /* The grid scrolls sideways only when the column is too narrow for every theme; say so when it does. */
+  /* The grid scrolls sideways only when the column is too narrow for every theme; say so when it does
+     (syncWideTable, shared with every other wide table). */
   function updateGridScroll() {
-    var wrap = el("theme-grid-wrap");
-    if (!wrap) return;
-    var scrolls = wrap.scrollWidth > wrap.clientWidth + 2;
-    wrap.classList.toggle("scrolls", scrolls);
-    wrap.classList.toggle("at-end", scrolls && wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2);
+    syncWideTable(el("theme-grid-wrap"));
   }
 
   function bindThemes() {
@@ -2449,8 +2446,6 @@
         renderThemes(); renderLeaning();
       });
     });
-    el("theme-grid-wrap").addEventListener("scroll", updateGridScroll);
-    window.addEventListener("resize", updateGridScroll);
     /* Every theme, heading and row that answers a click is focusable and answers Enter and Space too;
        the redraw replaces them, so the focus is put back on the same one. */
     function toggleSort(id, refocus) {
@@ -3792,7 +3787,7 @@
     helpers: {searchEntry: searchEntry, parseViewQuery: parseViewQuery, viewQuery: viewQuery, mergeQuery: mergeQuery, rankCountryMatches: rankCountryMatches, staleLines: staleLines, quietLines: quietLines, viewFields: viewFields,
               monthKeys: monthKeys, valueText: valueText, offScale: offScale, orderBarRows: orderBarRows, inkOn: inkOn, foldText: foldText, issuerLineText: issuerLineText, issuerBadge: issuerBadge, languageNotes: languageNotes,
               showWarningMarkers: SHOW_WARNING_MARKERS, countryWarnings: countryWarnings,
-              pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote}};
+              pageAssetVersion: pageAssetVersion, healDecision: healDecision, stragglers: stragglers, navHidden: navHidden, tocCurrent: tocCurrent, wideTableState: wideTableState, knownSchema: KNOWN_SCHEMA, assetVersion: ASSET_VERSION, stakeLines: stakeLines, stakeAbsenceNote: stakeAbsenceNote, selectionLine: selectionLine, recentMissed: recentMissed, itemsNote: itemsNote}};
   document.addEventListener("tracker:select", function (ev) {
     var d = (ev && ev.detail) || {};
     openView(d);
@@ -3889,6 +3884,71 @@
     mark();
   }
 
+  /* Wide tables (the theme grid, the leaning cross table, the measure tables, planted bylines, hosted travel).
+     A table wider than its column scrolls sideways inside its wrapper. Pure: from the wrapper's scroll width,
+     visible width and scroll position, whether it scrolls, whether it is scrolled away from its first column
+     (the pinned row labels then carry a rule on their right) and whether its last column is in view (the
+     fade on the right edge then goes). */
+  var WIDE_TABLES = ".th-grid-wrap, .m-table-wrap, .pl-table-wrap";
+  function wideTableState(scrollWidth, clientWidth, scrollLeft) {
+    var scrolls = clientWidth > 0 && scrollWidth > clientWidth + 2;
+    return {scrolls: scrolls, scrolled: scrolls && scrollLeft > 2, atEnd: scrolls && scrollLeft + clientWidth >= scrollWidth - 2};
+  }
+  /* The name a keyboard or screen reader user hears for a scrolling table: its own data-table-label, else its
+     caption, else the nearest heading above it. */
+  function wideTableLabel(wrap) {
+    var own = wrap.getAttribute("data-table-label");
+    if (own) return own;
+    var cap = wrap.querySelector("caption");
+    if (cap && cap.textContent.trim()) return cap.textContent.trim().replace(/\s+/g, " ");
+    for (var node = wrap; node && node !== document.body; node = node.parentElement) {
+      for (var sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
+        var hs = /^H[2-4]$/.test(sib.tagName) ? [sib] : sib.querySelectorAll("h2, h3, h4");
+        var h = hs.length ? hs[hs.length - 1] : null;
+        if (h && h.textContent.trim()) return h.textContent.trim().replace(/\s+/g, " ") + ", table";
+      }
+    }
+    return "Table";
+  }
+  /* A table that scrolls takes the keyboard focus (arrow keys then scroll it) and is named as a region; one that
+     fits gives both up again, so a table that needs no scrolling is no extra stop for the Tab key. A wrapper
+     that carries its own tabindex in its markup keeps it. */
+  function syncWideTable(wrap) {
+    if (!wrap) return;
+    var s = wideTableState(wrap.scrollWidth, wrap.clientWidth, wrap.scrollLeft);
+    wrap.classList.toggle("scrolls", s.scrolls);
+    wrap.classList.toggle("scrolled", s.scrolled);
+    wrap.classList.toggle("at-end", s.atEnd);
+    var ours = wrap.hasAttribute("data-wide-focus");
+    if (s.scrolls && !wrap.hasAttribute("tabindex")) {
+      wrap.setAttribute("tabindex", "0");
+      wrap.setAttribute("data-wide-focus", "");
+      if (!wrap.hasAttribute("role")) wrap.setAttribute("role", "region");
+      if (!wrap.hasAttribute("aria-label") && !wrap.hasAttribute("aria-labelledby")) wrap.setAttribute("aria-label", wideTableLabel(wrap));
+    } else if (!s.scrolls && ours && document.activeElement !== wrap) {
+      ["tabindex", "data-wide-focus", "role", "aria-label"].forEach(function (a) { wrap.removeAttribute(a); });
+    }
+  }
+  /* Tables are drawn and redrawn by many parts of the page, so every wide table is checked once per frame after
+     any redraw, resize or sideways scroll. */
+  function watchWideTables() {
+    if (watchWideTables.watching || !window.requestAnimationFrame) return;
+    watchWideTables.watching = true;
+    var queued = false;
+    function syncAll() {
+      queued = false;
+      Array.prototype.forEach.call(document.querySelectorAll(WIDE_TABLES), syncWideTable);
+    }
+    function queue() { if (!queued) { queued = true; window.requestAnimationFrame(syncAll); } }
+    document.addEventListener("scroll", function (ev) {
+      var t = ev.target;
+      if (t && t.nodeType === 1 && t.matches && t.matches(WIDE_TABLES)) syncWideTable(t);
+    }, {capture: true, passive: true});
+    window.addEventListener("resize", queue);
+    if (window.MutationObserver) new MutationObserver(queue).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open"]});
+    syncAll();
+  }
+
   /* ------------------------------------------------------------------ init */
   function init() {
     checkFreshIndex();
@@ -3906,7 +3966,7 @@
         ["renderMethod", renderMethod], ["renderTechnicalNotes", renderTechnicalNotes], ["renderArchiveCheck", renderArchiveCheck], ["renderFindings", renderFindings],
         ["renderStartHere", renderStartHere], ["renderExamples", renderExamples], ["renderPlanted", renderPlanted], ["measures", renderMeasures], ["copiesMap", mountCopiesMap],
         ["renderFaq", renderFaq], ["renderCta", renderCta], ["renderLoadFailures", renderLoadFailures], ["renderStaleNotice", renderStaleNotice],
-        ["renderHeaderCount", renderHeaderCount], ["syncNav", syncNav], ["watchMethodToc", watchMethodToc], ["applyUrlView", applyUrlView], ["landOnHash", landOnHash]
+        ["renderHeaderCount", renderHeaderCount], ["syncNav", syncNav], ["watchMethodToc", watchMethodToc], ["watchWideTables", watchWideTables], ["applyUrlView", applyUrlView], ["landOnHash", landOnHash]
       ];
       var failed = [];
       steps.forEach(function (step) {
@@ -3927,6 +3987,7 @@
          bound only in the success path, so a failure can never attach them twice. */
       try { setupMap(); renderMap(); renderThemes(); renderLeaning(); renderPanel(); renderMethod(); } catch (e2) { console.error("fallback render failed", e2); }
       try { syncNav(); } catch (e3) { /* the links stay as written */ }
+      try { watchWideTables(); } catch (e4) { /* the tables still scroll, unpinned */ }
     });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

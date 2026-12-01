@@ -143,6 +143,15 @@
   assert(H.tocCurrent([-900, -400, null], 270) === 1, "a hidden last part is never marked");
   assert(H.tocCurrent([300, 900], 270) === -1 && H.tocCurrent([], 270) === -1 && H.tocCurrent(null, 270) === -1, "above the first part, nothing");
   assert(H.tocCurrent([270], 270) === 0, "a part right on the line is current");
+  /* Wide tables (site QA 2026-11-30): a table scrolls only when wider than its column by more than rounding; it
+     is scrolled once it leaves its first column (the pinned labels take a rule) and at its end once the last
+     column is in view (the fade goes); a table that fits, or is not shown, is none of these. */
+  var wt = function (sw, cw, l) { var s = H.wideTableState(sw, cw, l); return [s.scrolls, s.scrolled, s.atEnd].join(","); };
+  assert(wt(1121, 309, 0) === "true,false,false", "a wide table at its start: " + wt(1121, 309, 0));
+  assert(wt(1121, 309, 300) === "true,true,false", "scrolled part way: " + wt(1121, 309, 300));
+  assert(wt(1121, 309, 812) === "true,true,true", "scrolled to the end: " + wt(1121, 309, 812));
+  assert(wt(311, 309, 0) === "false,false,false" && wt(309, 309, 0) === "false,false,false", "a table that fits does not scroll");
+  assert(wt(0, 0, 0) === "false,false,false", "a hidden table does not scroll");
   /* Links to a view (site QA 2026-11-30): the address carries the map's view, defaults and the last complete
      day left out, and a link read back gives the same fields; other parameters and the deploy heal's v and s survive. */
   var vq = H.viewQuery({country: "ITA", day: "2026-11-20", lastDay: "2026-11-29", window: 7, measure: "b", basis: "per_outlet",

@@ -43,3 +43,20 @@ def test_theme_grid_scrolls_inside_its_wrapper():
     assert any(re.search(r"grid-template-columns:\s*minmax\(0,\s*1fr\)", b) for b in rules(CSS, "#themes .th-body")), \
         "the grid column must be allowed to shrink below the table's width"
     assert 'class="th-scroll-hint"' in HTML and any("display: block" in b for b in rules(CSS, ".th-grid-wrap.scrolls + .th-scroll-hint"))
+
+
+def test_wide_tables_pin_their_row_labels_and_take_the_focus():
+    """Wide tables (site QA 2026-11-30): at phone width the theme grid and the measure tables scroll sideways. While
+    one does, its first column (the country, outlet or term each row is about) stays pinned on the card's ground,
+    the right edge fades until the end, and the wrapper is a named, focusable region so the keyboard can scroll it;
+    app.js checks every wide table after each redraw (watchWideTables, wideTableState in tests/app_smoke.js)."""
+    app = (DOCS / "app.js").read_text(encoding="utf-8")
+    css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    pinned = rules(css, ".m-table-wrap.scrolls tr > :first-child") + rules(css, ".th-grid-wrap.scrolls tr > :first-child")
+    assert len(pinned) == 2 and all(re.search(r"position:\s*sticky", b) and re.search(r"left:\s*0", b) and "var(--card)" in b for b in pinned)
+    assert any("mask-image" in b for b in rules(css, ".m-table-wrap.scrolls"))
+    assert any("outline" in b for b in rules(css, ".m-table-wrap:focus-visible"))
+    assert 'data-table-label="Theme counter grid" class="th-grid-wrap" id="theme-grid-wrap"' in HTML
+    assert '["watchWideTables", watchWideTables]' in app
+    sync = app[app.index("function syncWideTable("):app.index("function watchWideTables(")]
+    assert 'setAttribute("tabindex", "0")' in sync and 'setAttribute("role", "region")' in sync and "wideTableLabel(wrap)" in sync
