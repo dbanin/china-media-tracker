@@ -898,7 +898,9 @@
   leaning_source: https://mediabiasfactcheck.com/calgary-herald/
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/List_of_newspapers_in_Canada
-  active: true
+  active: false
+  inactive_reason: robots.txt disallows the crawler for every feed (checked 2026-12-07; last success 2026-11-28) (auto)
+  inactive_since: '2026-12-07'
 - id: ca_edmontonjournal
   name: Edmonton Journal
   country: CAN
@@ -926,7 +928,9 @@
   leaning_source: https://mediabiasfactcheck.com/edmonton-journal/
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/List_of_newspapers_in_Canada
-  active: true
+  active: false
+  inactive_reason: robots.txt disallows the crawler for every feed (checked 2026-12-07; last success 2026-11-28) (auto)
+  inactive_since: '2026-12-07'
 - id: ca_winnipegfreepress
   name: Winnipeg Free Press
   country: CAN
@@ -6122,7 +6126,9 @@
   political_leaning: unassessed
   ownership: private
   ownership_source: https://www.congoindependant.com/qui-sommes-nous/
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-11-29 (auto)
+  inactive_since: '2026-12-07'
 - id: cd_infocongo
   name: Info Congo
   country: COD
@@ -14888,7 +14894,9 @@
   political_leaning: unassessed
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/Roya_TV
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-11-24 (auto)
+  inactive_since: '2026-12-07'
 - id: jp_asahi
   name: Asahi Shimbun
   country: JPN
@@ -17258,7 +17266,9 @@
   leaning_source: https://en.wikipedia.org/wiki/Lietuvos_rytas
   ownership: private
   ownership_source: https://news.err.ee/1608815614/ekspress-grupp-acquires-lithuanian-online-news-portal-lrytas-lt
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-11-25 (auto)
+  inactive_since: '2026-12-07'
 - id: lt_vz
   name: Verslo žinios
   country: LTU
@@ -17585,7 +17595,9 @@
   ownership: private
   ownership_source: https://morocco.mom-gmr.org/en/media/detail/outlet/alyoum-24/
   collector: both
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-11-29 (auto)
+  inactive_since: '2026-12-07'
 - id: ma_assabah
   name: Assabah
   country: MAR
