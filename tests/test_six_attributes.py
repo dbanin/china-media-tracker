@@ -299,11 +299,12 @@ def test_batch_mode_after_the_change_submits_no_stored_label_and_collects_both_s
     monkeypatch.setattr(cl, "relabel_allowance", lambda ceiling, used, now, share=None: 100)
     conn = _db()
     ids = _mixed(conn)
-    # A batch submitted under 2026-10-17, still out when the prompt changes.
+    # A batch submitted under 2026-10-17, still out when the prompt changes. Submitted now, not on a fixed
+    # date: a batch older than cl.BATCH_EXPIRY_DAYS is expired and its article sent again.
     late = _article(conn, 8)
     conn.execute("INSERT INTO llm_batches(batch_id, submitted_at, status, article_ids, model_version, kind) "
-                 "VALUES ('old', '2026-11-30T23:00:00+00:00', 'submitted', ?, ?, 'classify')",
-                 (json.dumps([late]), cl.with_prompt_version(OLD, "2026-10-17")))
+                 "VALUES ('old', ?, 'submitted', ?, ?, 'classify')",
+                 (store.utcnow(), json.dumps([late]), cl.with_prompt_version(OLD, "2026-10-17")))
     store.update_article(conn, late, status="llm_submitted")
     conn.commit()
     _bump(monkeypatch)
