@@ -225,7 +225,7 @@ def test_a_run_that_ends_well_starts_the_next_one_and_only_that_job_may():
     pipeline = wf["jobs"]["pipeline"]
     assert pipeline["outputs"] == {"started": "${{ steps.clock.outputs.started }}"}
     assert pipeline["steps"][0]["id"] == "clock" and 'started=$(date +%s)' in pipeline["steps"][0]["run"]
-    assert pipeline["timeout-minutes"] == 55
+    assert pipeline["timeout-minutes"] == 75
 
 
 def test_a_chained_run_is_treated_as_a_scheduled_one():

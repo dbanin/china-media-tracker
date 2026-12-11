@@ -65,7 +65,9 @@ jobs:
   pipeline:
     # Pinned: ubuntu-latest moves to a new release on its own schedule (Ubuntu 26 from 2026-10-19).
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    # 75 since 2026-12-10: after three days without an export, a collection given 35 minutes ran 48 and
+    # the export was cancelled at the old limit of 55.
+    timeout-minutes: 75
     outputs:
       started: ${{ steps.clock.outputs.started }}
     # ANTHROPIC_API_KEY is given only to the two steps that call the model, not to every step (pip
@@ -219,8 +221,8 @@ jobs:
           # any later run collects whatever has finished.
           EXTRA=""
           [ "$BATCH_LLM" = "true" ] && EXTRA="--batch"
-          # A validate run then checks every feed (13 minutes on 2026-10-12) inside the job's 55, so it
-          # collects for less; a collection of 35 took the job to the edge of its timeout.
+          # A validate run then checks every feed (13 minutes on 2026-10-12) inside the job's 75, so it
+          # collects for less; a collection of 35 took the job to the edge of its old timeout of 55.
           BUDGET=35
           [ "$STAGE" = "validate" ] && BUDGET=20
           python -X faulthandler -m pipeline.run all --budget-minutes $BUDGET $EXTRA 2>&1 | tee run.log
