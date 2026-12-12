@@ -4,6 +4,22 @@ Changes to the ruleset, the relevance gate, the model prompt, the data schema,
 the collectors, the measures and the site are recorded here with what each
 altered, so that a change in historical numbers can be traced.
 
+## Reclassification queue no longer held by rows that cannot move (2026-12-12)
+
+No version changes. The hourly run carries forward up to 2,000 articles whose label is from an older ruleset
+(`RECLASSIFY_PER_RUN`). The 2,000 were the first rows in the queue's order whether or not a run could change them,
+and on the snapshot of 2026-12-12 the first 2,000 were rows no run changes: 1,059 labels whose body is not on the
+runner and cannot be fetched again (most of them from outlets only the retired relay collected), 487 articles waiting
+for the model without a label, and 447 pages of a changed template already read. Every run took the same rows and
+carried about seven labels forward, so 141,583 current labels sat under older rulesets, down 443 in eight days.
+`classify_rules.reclassify` now counts against the limit only the rows it moved, taking the queue 2,000 at a time
+until 2,000 have moved or the stage's deadline passes, and it takes the articles without a label last, each counted
+against the limit, so a run reads no more of them than before. Expected effect on the data: the labels under older
+rulesets are carried forward at up to 2,000 a run, about 70 runs for the 132,000 whose articles the runner can read;
+figures move as described under each ruleset since 2026.09.7. `reclassification_complete` stays false after that
+unless the labels that can never be read again are counted as such: `labels_unreclassifiable` counts only articles
+whose fetch attempts are spent (5,359), not the 3,939 labels of outlets the runner may not fetch.
+
 ## Site clarity, layout and fixes (2026-12-01)
 
 No version changes; site assets 96 to 116. Twenty one site changes, each checked by a separate reviewer against the

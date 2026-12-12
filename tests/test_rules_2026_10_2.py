@@ -266,3 +266,34 @@ def test_ensure_routes_gives_a_model_label_no_route_from_its_candidate_signature
     assert cr.ensure_routes(conn) == 2
     assert store.current_classification(conn, plain)["route"] == "unattributed"
     assert store.current_classification(conn, copied)["route"] == "uncredited_copy"
+
+
+def test_rows_that_cannot_move_do_not_use_up_the_limit(conn, monkeypatch):
+    from pipeline import registry
+    monkeypatch.setattr(registry, "is_mine", lambda outlet_id, *a, **k: outlet_id != "relay_only")
+    # On the 2026-12-12 snapshot some 2,000 rows that no run could change came first in the order, so
+    # every run took them again and the labels behind them waited: 141,583 under older rulesets.
+    stuck = []
+    for n in range(4):   # rules labels with low ids, no body on disk, of an outlet this collector may not fetch
+        aid = _article(conn, n, "Una storia", outlet="relay_only")
+        store.insert_classification(conn, aid, "rules", "C", 0.75, signatures_fired=["residual_c"],
+                                    ruleset_version="2026.09.7")
+        stuck.append(aid)
+    waiting = _article(conn, 5, "Una storia in attesa", "Una storia qualunque sul mercato del grano. " * 5)
+    conn.execute("UPDATE articles SET status='awaiting_llm' WHERE id=?", (waiting,))
+    movable = []
+    for n in range(10, 13):
+        aid = _article(conn, n, "Una storia", "Una storia qualunque sul mercato del grano. " * 5)
+        store.insert_classification(conn, aid, "rules", "C", 0.75, signatures_fired=["residual_c"],
+                                    ruleset_version="2026.09.7")
+        movable.append(aid)
+    conn.commit()
+    out = cr.reclassify(conn, "t", limit=2)
+    assert out["body_unavailable"] == 4
+    assert [store.current_classification(conn, a)["ruleset_version"] for a in movable] == \
+        [config.RULESET_VERSION, config.RULESET_VERSION, "2026.09.7"]
+    out = cr.reclassify(conn, "t", limit=2)   # the last label, then the article without one, counted once
+    assert store.current_classification(conn, movable[2])["ruleset_version"] == config.RULESET_VERSION
+    assert out["input"] == 6
+    for aid in stuck:
+        assert store.current_classification(conn, aid)["ruleset_version"] == "2026.09.7"

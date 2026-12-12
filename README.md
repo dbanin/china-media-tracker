@@ -374,7 +374,8 @@ Earlier classification rows stay in the database marked not current. The
 hourly collect run also carries forward, up to 2,000 articles a run
 (`RECLASSIFY_PER_RUN` in pipeline/classify_rules.py) within its time budget,
 any article whose current label is from an older ruleset, so a bump needs
-no manual step on the runner.
+no manual step on the runner. The 2,000 are rows the run moved: a label whose
+article cannot be read again is passed over and does not use up the run.
 
 ## Classifier model and cost
 

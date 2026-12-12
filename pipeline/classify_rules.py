@@ -1548,8 +1548,18 @@ def reclassify(conn, run_id: str, since: Optional[str] = None, deadline: Optiona
     label stayed under its old version and was taken again on every run: on the 2026-10-12 snapshot
     about 9,800 of them came first by id, and with RECLASSIFY_PER_RUN the queue never reached rules
     labels behind them (the Computer Modelling Group releases of 16 September, labelled state origin
-    under 2026.09.7, were still published)."""
-    q = """SELECT a.* FROM articles a
+    under 2026.09.7, were still published).
+
+    The limit counts rows the call moved, not rows it looked at. A row that cannot move (its body is
+    not on disk and cannot be fetched again, or its page is of a changed template and already read)
+    is selected on every run, and so is an article waiting for the model without a label. On the
+    2026-12-12 snapshot about 2,000 such rows came first in the order (1,059 without a body, 487
+    waiting for the model, 447 already read), so every run took the same rows and carried about seven
+    labels forward: 141,583 labels sat under older rulesets, down 443 in eight days. The rows are now
+    taken `limit` at a time until `limit` of them have moved or the deadline passes, and the articles
+    without a label come last, each one counted against the limit, so no more of them are read in a
+    run than before."""
+    q = """SELECT a.id FROM articles a
            WHERE a.status IN ('classified','awaiting_llm')
              AND (NOT EXISTS (SELECT 1 FROM classifications c WHERE c.article_id=a.id AND c.is_current=1 AND c.ruleset_version=?)"""
     params = [config.RULESET_VERSION]
@@ -1564,45 +1574,74 @@ def reclassify(conn, run_id: str, since: Optional[str] = None, deadline: Optiona
         params.append(since)
     q += """ ORDER BY COALESCE((SELECT CASE WHEN c.method='rules' AND c.category='A' THEN 0 WHEN c.method='llm' THEN 2 ELSE 1 END
                                FROM classifications c WHERE c.article_id=a.id AND c.is_current=1
-                               ORDER BY c.id DESC LIMIT 1), 1),
+                               ORDER BY c.id DESC LIMIT 1), 3),
                       CASE WHEN a.fetch_attempts >= ? THEN 1 ELSE 0 END, a.id"""
     params.append(REFETCH_ATTEMPT_LIMIT)
-    if limit:
-        q += " LIMIT ?"
-        params.append(limit)
-    rows = conn.execute(q, params).fetchall()
-    counts = {"input": len(rows), "A": 0, "S": 0, "H": 0, "llm": 0, "lookalike": 0, "C": 0, "not_relevant": 0, "body_unavailable": 0,
+    ids = [r[0] for r in conn.execute(q, params)]
+    counts = {"input": 0, "A": 0, "S": 0, "H": 0, "llm": 0, "lookalike": 0, "C": 0, "not_relevant": 0, "body_unavailable": 0,
               "unreadable": 0, "skipped_deadline": 0, "kept_llm": 0}
-    looks = lookalike.build_index(conn, rows)
-    for r in rows:
+    step = limit or len(ids) or 1
+    moved = 0
+    for at in range(0, len(ids), step):
+        if limit and moved >= limit:
+            break
         if deadline and time.time() > deadline:
-            counts["skipped_deadline"] += 1
-            continue
-        cur = store.current_classification(conn, r["id"])
-        stale = stale_body(conn, r)
-        if cur and cur["ruleset_version"] == config.RULESET_VERSION and not stale:
-            counts["already_current"] = counts.get("already_current", 0) + 1
-            continue
-        if stale:
-            counts["stale_body"] = counts.get("stale_body", 0) + 1
-        if cur and cur["method"] == "llm":
-            # keep LLM judgements unless the rules now say A, or the body they were made on is not the article;
-            # a stale body is extracted again first, so the rules read the article and not the old extraction;
-            # a kept label made on the stub is marked body_refreshed there and goes back to the model
-            body = (ensure_body(conn, r) if stale else store.load_body(r["url_hash"])) or ""
-            res = match_signatures(r["title"], body, r["author"], labels=labels_for(r), arrival=arrival_of(r["gate_terms"]))
-            if res["decision"] not in ("A",) + state_issuers.CODES and not (body and unreadable_reason(conn, r, body, saved_html(r))):
-                if body:
-                    # read under the current ruleset and kept: carried forward, so it is not taken again
-                    conn.execute("UPDATE classifications SET ruleset_version=? WHERE id=?",
-                                 (config.RULESET_VERSION, cur["id"]))
-                    conn.commit()
-                    counts["kept_llm"] += 1
+            counts["skipped_deadline"] += min(step, len(ids) - at)
+            break
+        chunk = ids[at:at + step]
+        rows = []
+        for lo in range(0, len(chunk), 500):   # under SQLite's oldest limit on bound values
+            part = chunk[lo:lo + 500]
+            rows += conn.execute("SELECT * FROM articles WHERE id IN (%s)" % ",".join("?" * len(part)), part).fetchall()
+        pos = {i: n for n, i in enumerate(chunk)}
+        rows.sort(key=lambda r: pos[r["id"]])
+        looks = lookalike.build_index(conn, rows)
+        for r in rows:
+            if limit and moved >= limit:
+                break
+            if deadline and time.time() > deadline:
+                counts["skipped_deadline"] += 1
                 continue
-        out = classify_article(conn, r, looks)
-        counts[out["outcome"]] += 1
-        conn.commit()
+            counts["input"] += 1
+            before = dict(counts)
+            labelled = _reclassify_row(conn, r, looks, counts)
+            # An article without a label is counted whatever came of it; a labelled one only when it moved.
+            if not labelled or any(counts[k] != before.get(k, 0) for k in _RECLASSIFY_MOVES):
+                moved += 1
     return counts
+
+
+# The outcomes of reclassify that take a row out of its queue or change its label.
+_RECLASSIFY_MOVES = ("A", "S", "H", "llm", "lookalike", "C", "not_relevant", "unreadable", "kept_llm")
+
+
+def _reclassify_row(conn, r, looks, counts: Dict) -> bool:
+    """One row of reclassify, tallied in counts. Returns whether the article had a current label."""
+    cur = store.current_classification(conn, r["id"])
+    stale = stale_body(conn, r)
+    if cur and cur["ruleset_version"] == config.RULESET_VERSION and not stale:
+        counts["already_current"] = counts.get("already_current", 0) + 1
+        return True
+    if stale:
+        counts["stale_body"] = counts.get("stale_body", 0) + 1
+    if cur and cur["method"] == "llm":
+        # keep LLM judgements unless the rules now say A, or the body they were made on is not the article;
+        # a stale body is extracted again first, so the rules read the article and not the old extraction;
+        # a kept label made on the stub is marked body_refreshed there and goes back to the model
+        body = (ensure_body(conn, r) if stale else store.load_body(r["url_hash"])) or ""
+        res = match_signatures(r["title"], body, r["author"], labels=labels_for(r), arrival=arrival_of(r["gate_terms"]))
+        if res["decision"] not in ("A",) + state_issuers.CODES and not (body and unreadable_reason(conn, r, body, saved_html(r))):
+            if body:
+                # read under the current ruleset and kept: carried forward, so it is not taken again
+                conn.execute("UPDATE classifications SET ruleset_version=? WHERE id=?",
+                             (config.RULESET_VERSION, cur["id"]))
+                conn.commit()
+                counts["kept_llm"] += 1
+            return True
+    out = classify_article(conn, r, looks)
+    counts[out["outcome"]] += 1
+    conn.commit()
+    return bool(cur)
 
 
 def sweep_lookalikes(conn, now: Optional[dt.datetime] = None, deadline: Optional[float] = None,
