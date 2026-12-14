@@ -717,7 +717,9 @@
   leaning_source: https://mediabiasfactcheck.com/vancouver-sun/
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/List_of_newspapers_in_Canada
-  active: true
+  active: false
+  inactive_reason: robots.txt disallows the crawler for every feed (checked 2026-12-14; last success 2026-12-05) (auto)
+  inactive_since: '2026-12-14'
 - id: ca_ottawacitizen
   name: Ottawa Citizen
   country: CAN
@@ -746,7 +748,9 @@
   leaning_source: https://mediabiasfactcheck.com/ottawa-citizen/
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/List_of_newspapers_in_Canada
-  active: true
+  active: false
+  inactive_reason: robots.txt disallows the crawler for every feed (checked 2026-12-14; last success 2026-12-05) (auto)
+  inactive_since: '2026-12-14'
 - id: ca_financialpost
   name: Financial Post
   country: CAN
@@ -3567,7 +3571,9 @@
   political_leaning: unassessed
   ownership: private
   ownership_source: https://lanouvelletribune.info/2024/08/benin-matin-libre-annonce-la-creation-de-sa-web-tv-matin-libre-tv/
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-11-30 (auto)
+  inactive_since: '2026-12-14'
 - id: bj_srtb
   name: SRTB
   country: BEN
@@ -6574,7 +6580,9 @@
   notes: Verified 2026-09-02.
   political_leaning: unassessed
   ownership: unassessed
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-02 (auto)
+  inactive_since: '2026-12-14'
 - id: km_ortc
   name: ORTC
   country: COM
@@ -12523,7 +12531,9 @@
   government_stance: opposition
   stance_source: https://rsf.org/en/country/hungary
   stance_as_of: 2026
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-04 (auto)
+  inactive_since: '2026-12-14'
 - id: hu_mti
   name: MTI / hirado.hu
   country: HUN
@@ -24804,7 +24814,9 @@
   leaning_source: https://mediabiasfactcheck.com/mothership-singapore/
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/Mothership.sg
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-05 (auto)
+  inactive_since: '2026-12-14'
 - id: sg_ricemedia
   name: Rice Media
   country: SGP
@@ -34370,7 +34382,9 @@
   ownership_source: https://rn-stp.com/
   government_stance: state_controlled
   stance_source: https://rn-stp.com/
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-05 (auto)
+  inactive_since: '2026-12-14'
 - id: tg_togopresse
   name: Togo-Presse
   country: TGO
@@ -37009,7 +37023,9 @@
   - https://www.smn-news.com/st-maarten-st-martin-news.html?format=feed&type=rss
   tier: regional
   notes: Added 2026-09-28 from the readership research.
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-05 (auto)
+  inactive_since: '2026-12-14'
 - id: sx_islandtime_es
   name: SXM Island Time
   country: SXM
@@ -37245,7 +37261,9 @@
   - https://jornalnopintcha.gw/feed/
   tier: national_daily
   notes: Added 2026-09-28 from the readership research.
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-04 (auto)
+  inactive_since: '2026-12-14'
 - id: gw_ultimahora
   name: Jornal Última Hora
   country: GNB
