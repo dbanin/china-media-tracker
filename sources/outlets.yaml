@@ -865,7 +865,9 @@
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/List_of_newspapers_in_Canada
   collector: both
-  active: true
+  active: false
+  inactive_reason: robots.txt disallows the crawler for every feed (checked 2026-12-27; last success 2026-12-19) (auto)
+  inactive_since: '2026-12-27'
 - id: ca_calgaryherald
   name: Calgary Herald
   country: CAN
@@ -1056,7 +1058,9 @@
   leaning_source: https://mediabiasfactcheck.com/the-province-bias/
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/List_of_newspapers_in_Canada
-  active: true
+  active: false
+  inactive_reason: robots.txt disallows the crawler for every feed (checked 2026-12-27; last success 2026-12-19) (auto)
+  inactive_since: '2026-12-27'
 - id: ca_windsorstar
   name: Windsor Star
   country: CAN
@@ -2252,7 +2256,9 @@
   political_leaning: unassessed
   ownership: private
   ownership_source: https://www.linkedin.com/company/portaldeangola
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-14 (auto)
+  inactive_since: '2026-12-27'
 - id: ao_verangola
   name: VerAngola
   country: AGO
@@ -3634,7 +3640,9 @@
   political_leaning: unassessed
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/Burkina_24
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-18 (auto)
+  inactive_since: '2026-12-27'
 - id: bf_lefaso
   name: Lefaso.net
   country: BFA
@@ -21902,7 +21910,9 @@
   government_stance: state_controlled
   stance_source: https://en.wikipedia.org/wiki/Andina_(news_agency)
   collector: both
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-11 (auto)
+  inactive_since: '2026-12-27'
 - id: pe_andina_en
   name: Andina English
   country: PER
@@ -21921,7 +21931,9 @@
   ownership_source: https://en.wikipedia.org/wiki/Andina_(news_agency)
   government_stance: state_controlled
   stance_source: https://en.wikipedia.org/wiki/Andina_(news_agency)
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-11 (auto)
+  inactive_since: '2026-12-27'
 - id: pe_canaln
   name: Canal N
   country: PER
@@ -22969,7 +22981,9 @@
   political_leaning: unassessed
   ownership: private
   ownership_source: https://www.hoy.com.py/
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-18 (auto)
+  inactive_since: '2026-12-27'
 - id: py_ip
   name: Agencia IP
   country: PRY
@@ -23682,7 +23696,9 @@
   leaning_source: https://en.wikipedia.org/wiki/Komsomolskaya_Pravda
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/Komsomolskaya_Pravda
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-07 (auto)
+  inactive_since: '2026-12-27'
 - id: ru_lenta
   name: Lenta.ru
   country: RUS
@@ -25833,7 +25849,9 @@
   rank_source: https://en.wikipedia.org/wiki/De_Ware_Tijd
   political_leaning: unassessed
   ownership: unassessed
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-15 (auto)
+  inactive_since: '2026-12-27'
 - id: sk_aktuality
   name: Aktuality.sk
   country: SVK
@@ -30828,7 +30846,9 @@
   political_leaning: unassessed
   ownership: private
   ownership_source: https://kosovo.mom-gmr.org/sq/pronesia/kompanite/detail/company/company/show/indeksonline-shpk-1/
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-14 (auto)
+  inactive_since: '2026-12-27'
 - id: xk_insajderi
   name: Insajderi
   country: XKX
@@ -34365,7 +34385,9 @@
   political_leaning: unassessed
   ownership: private
   ownership_source: https://en.wikipedia.org/wiki/Garowe_Online
-  active: true
+  active: false
+  inactive_reason: every feed failed on every check from the GitHub Actions runner for more than 7 days; last success 2026-12-12 (auto)
+  inactive_since: '2026-12-27'
 - id: st_rnstp
   name: Rádio Nacional de São Tomé e Príncipe
   country: STP
