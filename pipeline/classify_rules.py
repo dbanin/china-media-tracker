@@ -1345,6 +1345,12 @@ def ensure_body(conn, row) -> str:
     if not registry.is_mine(row["outlet_id"]):
         return ""
     old = _body_on_record(conn, row)
+    # The fetch writes through a connection of its own, and SQLite lets one connection write at a time.
+    # Building the lookalike index stores feed boilerplate (boilerplate.FeedBoilerplate._store) and leaves
+    # the commit to its caller; reclassify builds one per chunk, so the first article of a chunk that had
+    # to be fetched waited 60 seconds on this connection's own open write and failed the run with
+    # "database is locked" (most runs from 2026-12-16, nearly all from 2026-12-17). Commit before handing over.
+    conn.commit()
     res = fetch_articles.process_article(store.connect, row)
     if res["status"] == "fetched":
         conn.execute("UPDATE articles SET status=? WHERE id=?", (prior_status, row["id"]))
@@ -1504,8 +1510,7 @@ def run(conn, run_id: str, deadline: Optional[float] = None, status: str = "fetc
         """UPDATE articles SET status='classified' WHERE status='failed'
              AND EXISTS (SELECT 1 FROM classifications c WHERE c.article_id=articles.id AND c.is_current=1)"""
     ).rowcount
-    if repaired or relabelled:
-        conn.commit()
+    conn.commit()   # even when no row changed: the UPDATE alone opened a transaction, which holds the write lock
     relay_dropped = settle_relay_dropped(conn)
     rows = store.articles_by_status(conn, status, limit=100000)
     counts = {"input": len(rows), "A": 0, "S": 0, "H": 0, "llm": 0, "lookalike": 0, "C": 0, "not_relevant": 0, "skipped_deadline": 0,
@@ -1526,7 +1531,15 @@ def run(conn, run_id: str, deadline: Optional[float] = None, status: str = "fetc
     # Articles labelled before their state origin counterpart was.
     counts["lookalike_sweep"] = sweep_lookalikes(conn, deadline=deadline)
     # Carry articles labelled under an older ruleset forward, as far as the budget allows.
-    counts["reclassified"] = reclassify(conn, run_id, deadline=deadline, limit=RECLASSIFY_PER_RUN)
+    # The backlog can wait for the next run; the day's articles and the export cannot. An error here is
+    # printed and kept in the stage's counts, and the rows already carried forward stay committed.
+    try:
+        counts["reclassified"] = reclassify(conn, run_id, deadline=deadline, limit=RECLASSIFY_PER_RUN)
+    except Exception as exc:  # noqa: BLE001
+        conn.rollback()
+        import traceback
+        traceback.print_exc()
+        counts["reclassified"] = {"error": "%s: %s" % (type(exc).__name__, exc)}
     store.finish_stage(conn, log_id, True, counts)
     return counts
 

@@ -4,6 +4,16 @@ Changes to the ruleset, the relevance gate, the model prompt, the data schema,
 the collectors, the measures and the site are recorded here with what each
 altered, so that a change in historical numbers can be traced.
 
+## Runs no longer fail on a locked database (2026-12-27)
+
+No version changes. The change of 2026-12-12 below builds the lookalike index once per 2,000 rows. Building it stores
+feed boilerplate and leaves the commit to its caller, so the first article that then had to be fetched again waited on
+that open write from a second connection until it failed with "database is locked". Runs failed from 2026-12-12, nearly
+all of them from 2026-12-17, and the site was exported only on 2026-12-17 and 2026-12-22 in that time.
+`ensure_body` now commits before it fetches, and an error while carrying old labels forward is printed and recorded in
+the stage's counts instead of failing the run. Expected effect on the data: daily exports resume; articles discovered
+while runs failed are classified as runs resume, dated by when they were discovered.
+
 ## Reclassification queue no longer held by rows that cannot move (2026-12-12)
 
 No version changes. The hourly run carries forward up to 2,000 articles whose label is from an older ruleset

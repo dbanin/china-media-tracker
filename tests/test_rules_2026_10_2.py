@@ -297,3 +297,40 @@ def test_rows_that_cannot_move_do_not_use_up_the_limit(conn, monkeypatch):
     assert out["input"] == 6
     for aid in stuck:
         assert store.current_classification(conn, aid)["ruleset_version"] == "2026.09.7"
+
+
+def test_a_refetch_does_not_wait_on_an_uncommitted_write(conn, monkeypatch):
+    # Building the lookalike index left its boilerplate cache rows uncommitted, so the re-fetch, which
+    # writes through a second connection, failed nearly every run from 2026-12-17 with "database is locked".
+    import sqlite3
+    from pipeline import fetch_articles, registry
+    path = conn.execute("PRAGMA database_list").fetchone()[2]
+    monkeypatch.setattr(registry, "is_mine", lambda *a, **k: True)
+
+    def fetch(_factory, row):
+        other = sqlite3.connect(path, timeout=0.1)
+        other.execute("UPDATE articles SET fetch_attempts=fetch_attempts+1 WHERE id=?", (row["id"],))
+        other.commit()
+        other.close()
+        return {"status": "failed", "reason": "http_404"}
+    monkeypatch.setattr(fetch_articles, "process_article", fetch)
+    build = cr.lookalike.build_index
+
+    def build_and_leave_open(c, rows):
+        out = build(c, rows)
+        c.execute("UPDATE articles SET summary=summary")
+        return out
+    monkeypatch.setattr(cr.lookalike, "build_index", build_and_leave_open)
+    aid = _article(conn, 1, "Una storia")
+    store.insert_classification(conn, aid, "rules", "C", 0.75, ruleset_version="2026.09.7")
+    conn.commit()
+    assert cr.reclassify(conn, "t", limit=5)["body_unavailable"] == 1
+    assert conn.execute("SELECT fetch_attempts FROM articles WHERE id=?", (aid,)).fetchone()[0] == 1
+
+
+def test_an_error_in_the_backlog_does_not_fail_the_stage(conn, monkeypatch):
+    def broken(*a, **k):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(cr, "reclassify", broken)
+    assert cr.run(conn, "t")["reclassified"] == {"error": "RuntimeError: boom"}
+    assert conn.execute("SELECT ok FROM run_log WHERE stage='classify_rules'").fetchone()[0] == 1
